@@ -1,0 +1,1 @@
+- Answer JMAP-questions always with the `jmap-spec` skill
