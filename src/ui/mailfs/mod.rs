@@ -678,7 +678,7 @@ impl State {
         match self.column_stack.last().unwrap().clone() {
             ColumnStackEntry::Users => {
                 self.users.column.navigate_down(1);
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Accounts => {
                 let Some(column) = self
@@ -690,7 +690,7 @@ impl State {
                 };
 
                 column.navigate_down(1);
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
                 let Some(column) = self
@@ -705,11 +705,12 @@ impl State {
                 };
                 column.navigate_down(1);
 
-                let mut msgs = Vec::new();
                 if let Some(mailbox_id) = mailbox_id {
                     let section_size = self.column_area_size.map(|size| size.height as usize);
-                    msgs.extend(column.ensure_loaded_mails(section_size).into_iter().map(
-                        |window| {
+                    column
+                        .ensure_loaded_mails(section_size)
+                        .into_iter()
+                        .map(|window| {
                             MessageRequest::QueryMails {
                                 username: self.get_selected_username(),
                                 account_id: self.get_selected_account_id(),
@@ -718,12 +719,11 @@ impl State {
                                 window,
                             }
                             .into()
-                        },
-                    ));
+                        })
+                        .collect()
+                } else {
+                    vec![]
                 }
-
-                msgs.extend(self.ensure_right_column_data());
-                msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
                 let Some(column) = self
@@ -738,7 +738,7 @@ impl State {
                 };
 
                 column.navigate_down(1);
-                self.ensure_right_column_data()
+                vec![]
             }
         }
     }
@@ -747,7 +747,7 @@ impl State {
         match self.column_stack.last().unwrap().clone() {
             ColumnStackEntry::Users => {
                 self.users.column.navigate_up(1);
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Accounts => {
                 let Some(column) = self
@@ -759,7 +759,7 @@ impl State {
                 };
 
                 column.navigate_up(1);
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
                 let Some(column) = self
@@ -790,7 +790,6 @@ impl State {
                         },
                     ));
                 }
-                msgs.extend(self.ensure_right_column_data());
                 msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
@@ -806,7 +805,7 @@ impl State {
                 };
 
                 column.navigate_up(1);
-                self.ensure_right_column_data()
+                vec![]
             }
         }
     }
@@ -827,7 +826,7 @@ impl State {
                 };
 
                 column.navigate_to_top();
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
                 let Some(column) = self
@@ -842,11 +841,12 @@ impl State {
                 };
 
                 column.navigate_to_top();
-                let mut msgs = Vec::new();
                 if let Some(mailbox_id) = mailbox_id {
                     let section_size = self.column_area_size.map(|size| size.height as usize);
-                    msgs.extend(column.ensure_loaded_mails(section_size).into_iter().map(
-                        |window| {
+                    column
+                        .ensure_loaded_mails(section_size)
+                        .into_iter()
+                        .map(|window| {
                             MessageRequest::QueryMails {
                                 username: self.get_selected_username(),
                                 account_id: self.get_selected_account_id(),
@@ -855,12 +855,11 @@ impl State {
                                 window,
                             }
                             .into()
-                        },
-                    ));
+                        })
+                        .collect()
+                } else {
+                    vec![]
                 }
-
-                msgs.extend(self.ensure_right_column_data());
-                msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
                 let Some(column) = self
@@ -895,7 +894,7 @@ impl State {
                     return vec![];
                 };
                 column.navigate_to_bottom();
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
                 let Some(column) = self
@@ -909,11 +908,12 @@ impl State {
                     return vec![];
                 };
                 column.navigate_to_bottom();
-                let mut msgs = Vec::new();
                 if let Some(mailbox_id) = mailbox_id {
                     let section_size = self.column_area_size.map(|size| size.height as usize);
-                    msgs.extend(column.ensure_loaded_mails(section_size).into_iter().map(
-                        |window| {
+                    column
+                        .ensure_loaded_mails(section_size)
+                        .into_iter()
+                        .map(|window| {
                             MessageRequest::QueryMails {
                                 username: self.get_selected_username(),
                                 account_id: self.get_selected_account_id(),
@@ -922,12 +922,11 @@ impl State {
                                 window,
                             }
                             .into()
-                        },
-                    ));
+                        })
+                        .collect()
+                } else {
+                    vec![]
                 }
-
-                msgs.extend(self.ensure_right_column_data());
-                msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
                 let Some(column) = self
@@ -942,7 +941,7 @@ impl State {
                 };
 
                 column.navigate_to_bottom();
-                self.ensure_right_column_data()
+                vec![]
             }
         }
     }
@@ -965,14 +964,14 @@ impl State {
                     }
                     Loadable::Loaded(_) => {
                         self.column_stack.push(ColumnStackEntry::Accounts);
-                        self.ensure_right_column_data()
+                        vec![]
                     }
                 }
             }
             ColumnStackEntry::Accounts => {
                 self.column_stack
                     .push(ColumnStackEntry::Mailbox(ROOT_MAILBOX_ID));
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
                 let column = self
@@ -1002,7 +1001,7 @@ impl State {
                         if next_mailbox_column_is_loaded {
                             self.column_stack
                                 .push(ColumnStackEntry::Mailbox(Some(mailbox_data.id.clone())));
-                            self.ensure_right_column_data()
+                            vec![]
                         } else {
                             vec![]
                         }
@@ -1011,7 +1010,7 @@ impl State {
                         if let Some(root_mail) = loadable_root_mail.loaded() {
                             self.column_stack
                                 .push(ColumnStackEntry::Thread(root_mail.thread_id.clone()));
-                            self.ensure_right_column_data()
+                            vec![]
                         } else {
                             vec![]
                         }
@@ -1099,7 +1098,7 @@ impl State {
         match self.column_stack.last().unwrap() {
             ColumnStackEntry::Users => {
                 self.users.column.navigate_down(offset);
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Accounts => {
                 let Some(column) = self
@@ -1111,7 +1110,7 @@ impl State {
                 };
 
                 column.navigate_down(offset);
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
                 let Some(column) = self
@@ -1126,11 +1125,12 @@ impl State {
                 };
 
                 column.navigate_down(offset);
-                let mut msgs = Vec::new();
                 if let Some(mailbox_id) = mailbox_id {
                     let section_size = self.column_area_size.map(|size| size.height as usize);
-                    msgs.extend(column.ensure_loaded_mails(section_size).into_iter().map(
-                        |window| {
+                    column
+                        .ensure_loaded_mails(section_size)
+                        .into_iter()
+                        .map(|window| {
                             MessageRequest::QueryMails {
                                 username: self.get_selected_username(),
                                 account_id: self.get_selected_account_id(),
@@ -1139,12 +1139,11 @@ impl State {
                                 window,
                             }
                             .into()
-                        },
-                    ));
+                        })
+                        .collect()
+                } else {
+                    vec![]
                 }
-
-                msgs.extend(self.ensure_right_column_data());
-                msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
                 let Some(column) = self
@@ -1159,7 +1158,7 @@ impl State {
                 };
 
                 column.navigate_down(offset);
-                self.ensure_right_column_data()
+                vec![]
             }
         }
     }
@@ -1174,7 +1173,7 @@ impl State {
         match self.column_stack.last().unwrap() {
             ColumnStackEntry::Users => {
                 self.users.column.navigate_up(offset);
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Accounts => {
                 let Some(column) = self
@@ -1186,7 +1185,7 @@ impl State {
                 };
 
                 column.navigate_up(offset);
-                self.ensure_right_column_data()
+                vec![]
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
                 let Some(column) = self
@@ -1201,11 +1200,12 @@ impl State {
                 };
 
                 column.navigate_up(offset);
-                let mut msgs = Vec::new();
                 if let Some(mailbox_id) = mailbox_id {
                     let section_size = self.column_area_size.map(|size| size.height as usize);
-                    msgs.extend(column.ensure_loaded_mails(section_size).into_iter().map(
-                        |window| {
+                    column
+                        .ensure_loaded_mails(section_size)
+                        .into_iter()
+                        .map(|window| {
                             MessageRequest::QueryMails {
                                 username: self.get_selected_username(),
                                 account_id: self.get_selected_account_id(),
@@ -1214,12 +1214,11 @@ impl State {
                                 window,
                             }
                             .into()
-                        },
-                    ));
+                        })
+                        .collect()
+                } else {
+                    vec![]
                 }
-
-                msgs.extend(self.ensure_right_column_data());
-                msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
                 let Some(column) = self
@@ -1234,7 +1233,7 @@ impl State {
                 };
 
                 column.navigate_up(offset);
-                self.ensure_right_column_data()
+                vec![]
             }
         }
     }
