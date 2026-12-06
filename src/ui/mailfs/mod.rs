@@ -27,7 +27,6 @@ use crate::{
 use crossterm::event::Event;
 use ratatui::layout::Size;
 use std::{
-    cell::OnceCell,
     collections::{HashMap, HashSet},
     str::FromStr,
 };
@@ -39,10 +38,6 @@ pub use message::*;
 pub use message_request::*;
 pub use view::view;
 
-type MailboxColumnKey = (AccountId, ParentMailboxId);
-type ThreadColumnKey = (AccountId, ThreadId);
-type MailPreviewKey = (AccountId, MailId);
-
 pub struct State {
     keybindings: KeybindManager<UserAction>,
     statusbar: StatusbarState,
@@ -52,29 +47,15 @@ pub struct State {
     selection_mode: SelectionMode,
 
     column_stack: Vec<ColumnStackEntry>,
-
-    users_column: UserColumn,
-    accounts_column: HashMap<Username, Loadable<AccountsColumn>>,
-    mailbox_columns: HashMap<MailboxColumnKey, Loadable<MailboxColumn>>,
-    thread_columns: HashMap<ThreadColumnKey, Loadable<ThreadColumn>>,
-    mail_previews: HashMap<MailPreviewKey, Loadable<MailPreview>>,
+    users: Users,
 
     column_area_size: Option<Size>,
 }
 
 impl State {
     pub fn new() -> (Self, UserEntry) {
-        let users_column = UserColumn::new();
-        let (accounts_column, initial_user) = {
-            let selected_user = users_column.get_selected_entry().clone();
-            (
-                HashMap::from([(selected_user.username.clone(), Loadable::Loading)]),
-                selected_user,
-            )
-        };
-        let thread_columns = HashMap::new();
-        let mailbox_columns = HashMap::new();
-        let mail_previews = HashMap::new();
+        let users = Users::new();
+        let initial_user = users.column.get_selected_entry().clone();
 
         (
             Self {
@@ -83,12 +64,7 @@ impl State {
                 selection_mode: SelectionMode::Normal,
                 column_stack: vec![ColumnStackEntry::Users],
 
-                accounts_column,
-                thread_columns,
-                users_column,
-                mailbox_columns,
-                mail_previews,
-
+                users,
                 column_area_size: None,
 
                 selection: HashMap::new(),
@@ -123,27 +99,31 @@ impl Layer<Message, crate::ui::Message> for State {
                 accounts,
             } => self.handle_set_user_accounts(to, accounts),
             Message::InitMailbox {
+                username,
                 account_id,
                 mailbox_id,
 
                 data,
-            } => self.handle_init_mailbox(account_id, mailbox_id, data),
+            } => self.handle_init_mailbox(username, account_id, mailbox_id, data),
             Message::SetRootMails {
+                username,
                 account_id,
                 mailbox,
                 window,
                 result,
-            } => self.handle_set_root_mails(account_id, mailbox, window, result),
+            } => self.handle_set_root_mails(username, account_id, mailbox, window, result),
             Message::SetThreadMails {
+                username,
                 account_id,
                 thread_id,
                 thread_mails,
-            } => self.handle_set_thread_mails(account_id, thread_id, thread_mails),
+            } => self.handle_set_thread_mails(username, account_id, thread_id, thread_mails),
             Message::SetMailPreview {
+                username,
                 account_id,
                 mail_id,
                 preview,
-            } => self.handle_set_mail_preview(account_id, mail_id, preview),
+            } => self.handle_set_mail_preview(username, account_id, mail_id, preview),
             Message::SetColumnAreaSize(size) => self.handle_set_column_area_size(size),
             Message::Reload => self.handle_reload(),
             Message::CreateMailboxStep(step) => self.handle_create_mailbox_step(step),
@@ -240,13 +220,11 @@ impl State {
     ) -> Vec<crate::ui::Message> {
         match accounts {
             Ok(accounts) => {
-                let res = self
-                    .accounts_column
-                    .insert(username, Loadable::Loaded(AccountsColumn::new(accounts)));
-                debug_assert!(res.is_some());
+                self.users.set_accounts(username, accounts);
             }
             Err(err) => {
-                self.accounts_column
+                self.users
+                    .ctxs
                     .insert(username, Loadable::Error(err.to_string()));
             }
         }
@@ -255,12 +233,11 @@ impl State {
 
     fn handle_init_mailbox(
         &mut self,
+        username: Username,
         account_id: AccountId,
         mailbox_id: ParentMailboxId,
         data: color_eyre::Result<InitMailboxData>,
     ) -> Vec<crate::ui::Message> {
-        let key = (account_id.clone(), mailbox_id.clone());
-
         let mut msgs = vec![];
 
         match data {
@@ -301,7 +278,7 @@ impl State {
 
                         msgs.push(
                             MessageRequest::PatchMailAndMailboxes {
-                                username: self.get_selected_username(),
+                                username: username.clone(),
                                 account_id: account_id.clone(),
                                 patches: {
                                     let mailbox_patches = mailboxes
@@ -327,11 +304,16 @@ impl State {
                     }
                 }
 
-                match self.mailbox_columns.get_mut(&key).unwrap() {
+                let Some(account) = self.users.account_ctx_mut(&username, &account_id) else {
+                    debug!("Dropping mailbox response: account context is gone.");
+                    return msgs;
+                };
+
+                match account.mailbox_columns.get_mut(&mailbox_id).unwrap() {
                     Loadable::NotLoaded => unreachable!(),
                     Loadable::Loading | Loadable::Error(_) => {
-                        self.mailbox_columns.insert(
-                            key,
+                        account.mailbox_columns.insert(
+                            mailbox_id,
                             Loadable::Loaded(MailboxColumn::new(
                                 mailboxes,
                                 total_threads,
@@ -345,8 +327,11 @@ impl State {
                 };
             }
             Err(err) => {
-                self.mailbox_columns
-                    .insert(key, Loadable::Error(err.to_string()));
+                if let Some(account) = self.users.account_ctx_mut(&username, &account_id) {
+                    account
+                        .mailbox_columns
+                        .insert(mailbox_id, Loadable::Error(err.to_string()));
+                }
             }
         };
 
@@ -355,16 +340,20 @@ impl State {
 
     fn handle_set_root_mails(
         &mut self,
+        username: Username,
         account_id: AccountId,
         mailbox_id: MailboxId,
         window: QueryWindow,
         result: color_eyre::Result<Vec<CachedMail>>,
     ) -> Vec<crate::ui::Message> {
-        let key = (account_id, Some(mailbox_id.clone()));
+        let Some(account) = self.users.account_ctx_mut(&username, &account_id) else {
+            debug!("Dropping root mails response: account context is gone.");
+            return vec![];
+        };
 
-        let column = self
+        let column = account
             .mailbox_columns
-            .get_mut(&key)
+            .get_mut(&Some(mailbox_id))
             .expect("The mailbox column itself should request this so it must be there.")
             .loaded_mut()
             .expect("Request must've come from a loaded mailbox");
@@ -375,29 +364,36 @@ impl State {
 
     fn handle_set_thread_mails(
         &mut self,
+        username: Username,
         account_id: AccountId,
         thread_id: ThreadId,
         thread_mails: color_eyre::Result<Vec<CachedMail>>,
     ) -> Vec<crate::ui::Message> {
-        let key = (account_id, thread_id);
+        let Some(account) = self.users.account_ctx_mut(&username, &account_id) else {
+            debug!("Dropping thread response: account context is gone.");
+            return vec![];
+        };
+        let key = thread_id;
 
         match thread_mails {
             Ok(mails) => {
                 let mail_entries = mails.into_iter().map(MailEntry::from).collect();
 
-                match self.thread_columns.get_mut(&key) {
+                match account.thread_columns.get_mut(&key) {
                     Some(column) => match column.loaded_mut() {
                         Some(column) => column.set_mails(mail_entries),
                         None => *column = Loadable::Loaded(ThreadColumn::new(mail_entries)),
                     },
                     None => {
-                        self.thread_columns
+                        account
+                            .thread_columns
                             .insert(key, Loadable::Loaded(ThreadColumn::new(mail_entries)));
                     }
                 }
             }
             Err(err) => {
-                self.thread_columns
+                account
+                    .thread_columns
                     .insert(key, Loadable::Error(err.to_string()));
             }
         }
@@ -406,18 +402,22 @@ impl State {
 
     fn handle_set_mail_preview(
         &mut self,
+        username: Username,
         account_id: AccountId,
         mail_id: MailId,
         mail_preview: color_eyre::Result<MailPreview>,
     ) -> Vec<crate::ui::Message> {
-        let key = (account_id, mail_id);
+        let Some(account) = self.users.account_ctx_mut(&username, &account_id) else {
+            debug!("Dropping preview response: account context is gone.");
+            return vec![];
+        };
 
         let preview = match mail_preview {
             Ok(preview) => Loadable::Loaded(preview),
             Err(err) => Loadable::Error(err.to_string()),
         };
 
-        self.mail_previews.insert(key, preview);
+        account.mail_previews.insert(mail_id, preview);
 
         vec![]
     }
@@ -428,29 +428,38 @@ impl State {
     }
 
     fn handle_reload(&mut self) -> Vec<crate::ui::Message> {
-        let username = self.get_selected_username();
-        let account_id = self.get_selected_account_id();
-
-        let mut loaded_mailboxes_keys = HashSet::new();
-        let loaded_thread = OnceCell::new();
-        let loaded_preview = OnceCell::new();
-
-        let msgs = self
+        if !self
             .column_stack
             .iter()
-            .cloned()
-            .skip_while(|entry| matches!(entry, ColumnStackEntry::Users))
-            .fold(Vec::new(), |mut msgs, entry| match entry {
-                ColumnStackEntry::Users => unreachable!(),
-                ColumnStackEntry::Accounts => msgs,
-                ColumnStackEntry::Mailbox(mailbox_id) => {
-                    loaded_mailboxes_keys.insert((account_id.clone(), mailbox_id.clone()));
+            .any(|entry| matches!(entry, ColumnStackEntry::Accounts))
+        {
+            // no account opened yet => nothing account-specific to reload
+            return vec![];
+        }
 
+        let username = self.get_selected_username();
+        let account_id = self.get_selected_account_id();
+        let section_size = self.column_area_size.map(|size| size.height as usize);
+        let column_stack = self.column_stack.clone();
+
+        let account = self.users.selected_account_ctx_mut();
+
+        let mut loaded_mailboxes = HashSet::new();
+        let mut loaded_thread = None;
+        let mut loaded_preview = None;
+        let mut msgs = Vec::new();
+
+        for entry in column_stack {
+            match entry {
+                ColumnStackEntry::Users | ColumnStackEntry::Accounts => {}
+                ColumnStackEntry::Mailbox(mailbox_id) => {
                     let window = {
-                        let section_size = self.column_area_size.map(|size| size.height as usize);
-                        let key = (account_id.clone(), mailbox_id.clone());
-                        let mailbox_column =
-                            self.mailbox_columns.get(&key).unwrap().loaded().unwrap();
+                        let mailbox_column = account
+                            .mailbox_columns
+                            .get(&mailbox_id)
+                            .unwrap()
+                            .loaded()
+                            .unwrap();
                         let range = mailbox_column.get_min_start_max_end(section_size);
                         QueryWindow {
                             start: range.start as u32,
@@ -469,52 +478,47 @@ impl State {
                         .into(),
                     );
 
-                    msgs
+                    loaded_mailboxes.insert(mailbox_id);
                 }
                 ColumnStackEntry::Thread(thread_id) => {
-                    loaded_thread
-                        .set((account_id.clone(), thread_id.clone()))
+                    let column = account
+                        .thread_columns
+                        .get(&thread_id)
+                        .unwrap()
+                        .loaded()
                         .unwrap();
-
-                    let key = (account_id.clone(), thread_id.clone());
-                    let column = self.thread_columns.get_mut(&key).unwrap().loaded().unwrap();
-                    let previewed_mail = column.get_selected_entry();
-                    loaded_preview
-                        .set((account_id.clone(), previewed_mail.id.clone()))
-                        .unwrap();
+                    loaded_preview = Some(column.get_selected_entry().id.clone());
 
                     msgs.push(
                         MessageRequest::GetThreadMails {
                             username: username.clone(),
                             account_id: account_id.clone(),
-                            thread_id,
+                            thread_id: thread_id.clone(),
                             mail_properties: MailEntry::MAIL_PROPERTIES.to_vec(),
                         }
                         .into(),
                     );
 
-                    msgs
+                    debug_assert!(loaded_thread.is_none(), "Only one thread column is open");
+                    loaded_thread = Some(thread_id);
                 }
-            });
-
-        // clear mailboxes
-        self.mailbox_columns
-            .retain(|mailbox_key, _column| loaded_mailboxes_keys.remove(mailbox_key));
-
-        // thread
-        match loaded_thread.get() {
-            Some(key) => self
-                .thread_columns
-                .retain(|thread_key, _column| thread_key == key),
-            None => self.thread_columns.clear(),
+            }
         }
 
-        // preview
-        match loaded_preview.get() {
-            Some(key) => self
-                .mail_previews
-                .retain(|mail_key, _column| mail_key == key),
-            None => self.mail_previews.clear(),
+        // keep only the columns which are visible (and get reloaded)
+        account
+            .mailbox_columns
+            .retain(|mailbox_id, _column| loaded_mailboxes.contains(mailbox_id));
+        account
+            .thread_columns
+            .retain(|thread_id, _column| Some(thread_id) == loaded_thread.as_ref());
+        account
+            .mail_previews
+            .retain(|mail_id, _column| Some(mail_id) == loaded_preview.as_ref());
+
+        // drop the cached columns of all other accounts of this user
+        if let Some(user) = self.users.selected_user_ctx_mut() {
+            user.ctxs.retain(|id, _account| *id == account_id);
         }
 
         msgs
@@ -569,8 +573,10 @@ impl State {
         }
 
         if let ColumnStackEntry::Mailbox(mailbox_id) = self.column_stack.last().unwrap() {
-            let key = (self.get_selected_account_id(), mailbox_id.clone());
+            let key = mailbox_id.clone();
             let column = self
+                .users
+                .selected_account_ctx_mut()
                 .mailbox_columns
                 .get_mut(&key)
                 .unwrap()
@@ -673,16 +679,14 @@ impl State {
     fn action_navigate_down(&mut self) -> Vec<crate::ui::Message> {
         match self.column_stack.last().unwrap().clone() {
             ColumnStackEntry::Users => {
-                self.users_column.navigate_down(1);
+                self.users.column.navigate_down(1);
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Accounts => {
-                let username = &self.users_column.get_selected_entry().username;
                 let Some(column) = self
-                    .accounts_column
-                    .get_mut(username)
-                    .expect("Account column exists")
-                    .loaded_mut()
+                    .users
+                    .selected_user_ctx_mut()
+                    .map(|ctx| &mut ctx.accounts_column)
                 else {
                     return vec![];
                 };
@@ -691,8 +695,10 @@ impl State {
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let key = (self.get_selected_account_id(), mailbox_id.clone());
+                let key = mailbox_id.clone();
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .mailbox_columns
                     .get_mut(&key)
                     .expect("Mailbox column exists")
@@ -723,8 +729,10 @@ impl State {
                 msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
-                let key = (self.get_selected_account_id(), thread_id);
+                let key = thread_id;
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .thread_columns
                     .get_mut(&key)
                     .expect("Column exists")
@@ -742,16 +750,14 @@ impl State {
     fn action_navigate_up(&mut self) -> Vec<crate::ui::Message> {
         match self.column_stack.last().unwrap().clone() {
             ColumnStackEntry::Users => {
-                self.users_column.navigate_up(1);
+                self.users.column.navigate_up(1);
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Accounts => {
-                let username = &self.users_column.get_selected_entry().username;
                 let Some(column) = self
-                    .accounts_column
-                    .get_mut(username)
-                    .expect("Account column exists")
-                    .loaded_mut()
+                    .users
+                    .selected_user_ctx_mut()
+                    .map(|ctx| &mut ctx.accounts_column)
                 else {
                     return vec![];
                 };
@@ -760,8 +766,15 @@ impl State {
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let key = (self.get_selected_account_id(), mailbox_id.clone());
-                let Some(column) = self.mailbox_columns.get_mut(&key).unwrap().loaded_mut() else {
+                let key = mailbox_id.clone();
+                let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
+                    .mailbox_columns
+                    .get_mut(&key)
+                    .unwrap()
+                    .loaded_mut()
+                else {
                     return vec![];
                 };
                 column.navigate_up(1);
@@ -786,8 +799,10 @@ impl State {
                 msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
-                let key = (self.get_selected_account_id(), thread_id);
+                let key = thread_id;
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .thread_columns
                     .get_mut(&key)
                     .expect("Colum exists")
@@ -805,16 +820,14 @@ impl State {
     fn action_navigate_to_top(&mut self) -> Vec<crate::ui::Message> {
         match self.column_stack.last().unwrap() {
             ColumnStackEntry::Users => {
-                self.users_column.navigate_to_top();
+                self.users.column.navigate_to_top();
                 vec![]
             }
             ColumnStackEntry::Accounts => {
-                let selected_user = &self.users_column.get_selected_entry().username;
                 let Some(column) = self
-                    .accounts_column
-                    .get_mut(selected_user)
-                    .expect("Account column exist")
-                    .loaded_mut()
+                    .users
+                    .selected_user_ctx_mut()
+                    .map(|ctx| &mut ctx.accounts_column)
                 else {
                     return vec![];
                 };
@@ -823,8 +836,15 @@ impl State {
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let key = (self.get_selected_account_id(), mailbox_id.clone());
-                let Some(column) = self.mailbox_columns.get_mut(&key).unwrap().loaded_mut() else {
+                let key = mailbox_id.clone();
+                let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
+                    .mailbox_columns
+                    .get_mut(&key)
+                    .unwrap()
+                    .loaded_mut()
+                else {
                     return vec![];
                 };
 
@@ -850,8 +870,10 @@ impl State {
                 msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
-                let key = (self.get_selected_account_id(), thread_id.clone());
+                let key = thread_id.clone();
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .thread_columns
                     .get_mut(&key)
                     .expect("Column exists")
@@ -869,16 +891,14 @@ impl State {
     fn action_navigate_to_bottom(&mut self) -> Vec<crate::ui::Message> {
         match self.column_stack.last().unwrap() {
             ColumnStackEntry::Users => {
-                self.users_column.navigate_to_bottom();
+                self.users.column.navigate_to_bottom();
                 vec![]
             }
             ColumnStackEntry::Accounts => {
-                let selected_user = &self.users_column.get_selected_entry().username;
                 let Some(column) = self
-                    .accounts_column
-                    .get_mut(selected_user)
-                    .expect("Accounts column exists")
-                    .loaded_mut()
+                    .users
+                    .selected_user_ctx_mut()
+                    .map(|ctx| &mut ctx.accounts_column)
                 else {
                     return vec![];
                 };
@@ -886,8 +906,15 @@ impl State {
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let key = (self.get_selected_account_id(), mailbox_id.clone());
-                let Some(column) = self.mailbox_columns.get_mut(&key).unwrap().loaded_mut() else {
+                let key = mailbox_id.clone();
+                let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
+                    .mailbox_columns
+                    .get_mut(&key)
+                    .unwrap()
+                    .loaded_mut()
+                else {
                     return vec![];
                 };
                 column.navigate_to_bottom();
@@ -912,8 +939,10 @@ impl State {
                 msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
-                let key = (self.get_selected_account_id(), thread_id.clone());
+                let key = thread_id.clone();
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .thread_columns
                     .get_mut(&key)
                     .expect("Column exists")
@@ -931,12 +960,13 @@ impl State {
     fn action_navigate_right(&mut self) -> Vec<crate::ui::Message> {
         match self.column_stack.last().cloned().unwrap() {
             ColumnStackEntry::Users => {
-                let selected_user = self.users_column.get_selected_entry();
+                let selected_user = self.users.column.get_selected_entry();
 
                 match self
-                    .accounts_column
+                    .users
+                    .ctxs
                     .get(&selected_user.username)
-                    .expect("Accounts column exists")
+                    .expect("User context exists")
                 {
                     Loadable::Loading => vec![],
                     Loadable::NotLoaded | Loadable::Error(_) => {
@@ -955,8 +985,15 @@ impl State {
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let key = (self.get_selected_account_id(), mailbox_id);
-                let column = self.mailbox_columns.get(&key).unwrap().loaded().unwrap();
+                let key = mailbox_id;
+                let column = self
+                    .users
+                    .selected_account_ctx()
+                    .mailbox_columns
+                    .get(&key)
+                    .unwrap()
+                    .loaded()
+                    .unwrap();
                 let Some((_idx, selected_entry)) = column.get_selected_entry() else {
                     // mailbox could be empty
                     return vec![];
@@ -964,12 +1001,15 @@ impl State {
 
                 match selected_entry {
                     MailboxColumnEntry::Mailbox(mailbox_data) => {
-                        let key = (
-                            self.get_selected_account_id(),
-                            Some(mailbox_data.id.clone()),
-                        );
-                        let next_mailbox_column_is_loaded =
-                            self.mailbox_columns.get(&key).unwrap().loaded().is_some();
+                        let key = Some(mailbox_data.id.clone());
+                        let next_mailbox_column_is_loaded = self
+                            .users
+                            .selected_account_ctx()
+                            .mailbox_columns
+                            .get(&key)
+                            .unwrap()
+                            .loaded()
+                            .is_some();
 
                         if next_mailbox_column_is_loaded {
                             self.column_stack
@@ -991,9 +1031,15 @@ impl State {
                 }
             }
             ColumnStackEntry::Thread(thread_id) => {
-                let key = (self.get_selected_account_id(), thread_id);
+                let key = thread_id;
 
-                match self.thread_columns.get(&key).expect("Column exists") {
+                match self
+                    .users
+                    .selected_account_ctx()
+                    .thread_columns
+                    .get(&key)
+                    .expect("Column exists")
+                {
                     Loadable::NotLoaded => unreachable!("Start loading?"),
                     Loadable::Loading => vec![],
                     Loadable::Error(_) => {
@@ -1066,16 +1112,14 @@ impl State {
 
         match self.column_stack.last().unwrap() {
             ColumnStackEntry::Users => {
-                self.users_column.navigate_down(offset);
+                self.users.column.navigate_down(offset);
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Accounts => {
-                let username = &self.users_column.get_selected_entry().username;
                 let Some(column) = self
-                    .accounts_column
-                    .get_mut(username)
-                    .expect("Account column exists")
-                    .loaded_mut()
+                    .users
+                    .selected_user_ctx_mut()
+                    .map(|ctx| &mut ctx.accounts_column)
                 else {
                     return vec![];
                 };
@@ -1084,8 +1128,10 @@ impl State {
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let key = (self.get_selected_account_id(), mailbox_id.clone());
+                let key = mailbox_id.clone();
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .mailbox_columns
                     .get_mut(&key)
                     .expect("Column exists")
@@ -1116,8 +1162,10 @@ impl State {
                 msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
-                let key = (self.get_selected_account_id(), thread_id.clone());
+                let key = thread_id.clone();
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .thread_columns
                     .get_mut(&key)
                     .expect("Column exists")
@@ -1141,16 +1189,14 @@ impl State {
 
         match self.column_stack.last().unwrap() {
             ColumnStackEntry::Users => {
-                self.users_column.navigate_up(offset);
+                self.users.column.navigate_up(offset);
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Accounts => {
-                let username = &self.users_column.get_selected_entry().username;
                 let Some(column) = self
-                    .accounts_column
-                    .get_mut(username)
-                    .expect("Account column exists")
-                    .loaded_mut()
+                    .users
+                    .selected_user_ctx_mut()
+                    .map(|ctx| &mut ctx.accounts_column)
                 else {
                     return vec![];
                 };
@@ -1159,8 +1205,10 @@ impl State {
                 self.ensure_right_column_data()
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let key = (self.get_selected_account_id(), mailbox_id.clone());
+                let key = mailbox_id.clone();
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .mailbox_columns
                     .get_mut(&key)
                     .expect("Column exists")
@@ -1191,8 +1239,10 @@ impl State {
                 msgs
             }
             ColumnStackEntry::Thread(thread_id) => {
-                let key = (self.get_selected_account_id(), thread_id.clone());
+                let key = thread_id.clone();
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .thread_columns
                     .get_mut(&key)
                     .expect("Column exists")
@@ -1217,9 +1267,10 @@ impl State {
                 return vec![];
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let selected_account_id = self.get_selected_account_id();
-                let key = (selected_account_id.clone(), mailbox_id.clone());
+                let key = mailbox_id.clone();
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .mailbox_columns
                     .get_mut(&key)
                     .expect("Mailbox column exists")
@@ -1251,8 +1302,10 @@ impl State {
                             return vec![];
                         };
 
-                        let key = (selected_account_id.clone(), thread_id);
+                        let key = thread_id;
                         let Some(column) = self
+                            .users
+                            .selected_account_ctx_mut()
                             .thread_columns
                             .get_mut(&key)
                             .expect("Thread column exists")
@@ -1276,9 +1329,11 @@ impl State {
                 }
             }
             ColumnStackEntry::Thread(thread_id) => {
-                let key = (self.get_selected_account_id(), thread_id.clone());
+                let key = thread_id.clone();
 
                 let Some(column) = self
+                    .users
+                    .selected_account_ctx_mut()
                     .thread_columns
                     .get_mut(&key)
                     .expect("Thread column exists")
@@ -1535,11 +1590,15 @@ impl State {
                 todo!("Throw error ");
             }
             ColumnStackEntry::Mailbox(parent_of_new_mailbox) => {
-                let key = (
-                    self.get_selected_account_id(),
-                    parent_of_new_mailbox.clone(),
-                );
-                let Some(column) = self.mailbox_columns.get(&key).unwrap().loaded() else {
+                let key = parent_of_new_mailbox.clone();
+                let Some(column) = self
+                    .users
+                    .selected_account_ctx()
+                    .mailbox_columns
+                    .get(&key)
+                    .unwrap()
+                    .loaded()
+                else {
                     return vec![];
                 };
 
@@ -1584,8 +1643,15 @@ impl State {
             return vec![];
         };
 
-        let key = (self.get_selected_account_id(), id.clone());
-        let Some(column) = self.mailbox_columns.get(&key).unwrap().loaded() else {
+        let key = id.clone();
+        let Some(column) = self
+            .users
+            .selected_account_ctx()
+            .mailbox_columns
+            .get(&key)
+            .unwrap()
+            .loaded()
+        else {
             return vec![];
         };
 
@@ -1616,16 +1682,14 @@ impl State {
 // helpers
 impl State {
     fn get_selected_username(&self) -> Username {
-        self.users_column.get_selected_entry().username.clone()
+        self.users.column.get_selected_entry().username.clone()
     }
 
     fn get_selected_account_id(&self) -> AccountId {
-        let selected_user = self.get_selected_username();
-        self.accounts_column
-            .get(&selected_user)
-            .unwrap()
-            .loaded()
-            .unwrap()
+        self.users
+            .selected_user_ctx()
+            .expect("Accounts of the selected user are loaded")
+            .accounts_column
             .get_selected_entry()
             .id
             .clone()
@@ -1636,24 +1700,33 @@ impl State {
     fn ensure_right_column_data(&mut self) -> Vec<crate::ui::Message> {
         match self.column_stack.last().unwrap().clone() {
             ColumnStackEntry::Users => {
-                let selected_user = self.users_column.get_selected_entry();
+                let selected_user = self.users.column.get_selected_entry();
 
-                if self.accounts_column.contains_key(&selected_user.username) {
+                if self.users.ctxs.contains_key(&selected_user.username) {
                     vec![]
                 } else {
-                    self.accounts_column
+                    self.users
+                        .ctxs
                         .insert(selected_user.username.clone(), Loadable::Loading);
 
                     vec![MessageRequest::GetAccountsOf(selected_user.clone()).into()]
                 }
             }
             ColumnStackEntry::Accounts => {
-                let key = (self.get_selected_account_id(), ROOT_MAILBOX_ID);
+                let key = ROOT_MAILBOX_ID;
 
-                if self.mailbox_columns.contains_key(&key) {
+                if self
+                    .users
+                    .selected_account_ctx()
+                    .mailbox_columns
+                    .contains_key(&key)
+                {
                     vec![]
                 } else {
-                    self.mailbox_columns.insert(key.clone(), Loadable::Loading);
+                    self.users
+                        .selected_account_ctx_mut()
+                        .mailbox_columns
+                        .insert(key.clone(), Loadable::Loading);
 
                     vec![
                         MessageRequest::InitMailbox {
@@ -1674,8 +1747,10 @@ impl State {
                 }
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let key = (self.get_selected_account_id(), mailbox_id);
+                let key = mailbox_id;
                 let Some(middle_mailbox_column) = self
+                    .users
+                    .selected_account_ctx()
                     .mailbox_columns
                     .get(&key)
                     .expect("Middle column must exist!")
@@ -1693,12 +1768,20 @@ impl State {
                 match middle_column_selected_entry {
                     MailboxColumnEntry::Mailbox(mailbox_data) => {
                         let mailbox_id = mailbox_data.id.clone();
-                        let key = (self.get_selected_account_id(), Some(mailbox_id.clone()));
+                        let key = Some(mailbox_id.clone());
 
-                        if self.mailbox_columns.contains_key(&key) {
+                        if self
+                            .users
+                            .selected_account_ctx()
+                            .mailbox_columns
+                            .contains_key(&key)
+                        {
                             vec![]
                         } else {
-                            self.mailbox_columns.insert(key.clone(), Loadable::Loading);
+                            self.users
+                                .selected_account_ctx_mut()
+                                .mailbox_columns
+                                .insert(key.clone(), Loadable::Loading);
 
                             vec![
                                 MessageRequest::InitMailbox {
@@ -1724,12 +1807,20 @@ impl State {
                         }
                         Loadable::Loaded(root_mail) => {
                             let thread_id = root_mail.thread_id.clone();
-                            let key = (self.get_selected_account_id(), thread_id.clone());
+                            let key = thread_id.clone();
 
-                            if self.thread_columns.contains_key(&key) {
+                            if self
+                                .users
+                                .selected_account_ctx()
+                                .thread_columns
+                                .contains_key(&key)
+                            {
                                 vec![]
                             } else {
-                                self.thread_columns.insert(key.clone(), Loadable::Loading);
+                                self.users
+                                    .selected_account_ctx_mut()
+                                    .thread_columns
+                                    .insert(key.clone(), Loadable::Loading);
 
                                 vec![
                                     MessageRequest::GetThreadMails {
@@ -1746,18 +1837,32 @@ impl State {
                 }
             }
             ColumnStackEntry::Thread(thread_id) => {
-                let thread_key = (self.get_selected_account_id(), thread_id);
-                let Some(column) = self.thread_columns.get(&thread_key).unwrap().loaded() else {
+                let thread_key = thread_id;
+                let Some(column) = self
+                    .users
+                    .selected_account_ctx()
+                    .thread_columns
+                    .get(&thread_key)
+                    .unwrap()
+                    .loaded()
+                else {
                     return vec![];
                 };
                 let selected_mail = column.get_selected_entry();
 
                 let mail_id = selected_mail.id.clone();
-                let preview_key = (self.get_selected_account_id(), mail_id.clone());
-                if self.mail_previews.contains_key(&preview_key) {
+                let preview_key = mail_id.clone();
+                if self
+                    .users
+                    .selected_account_ctx()
+                    .mail_previews
+                    .contains_key(&preview_key)
+                {
                     vec![]
                 } else {
-                    self.mail_previews
+                    self.users
+                        .selected_account_ctx_mut()
+                        .mail_previews
                         .insert(preview_key.clone(), Loadable::Loading);
 
                     let username = self.get_selected_username();
@@ -1772,6 +1877,7 @@ impl State {
                             callback: Box::new(
                                 move |cached_mail: color_eyre::Result<CachedMail>| {
                                     Message::SetMailPreview {
+                                        username: username.clone(),
                                         account_id: account_id.clone(),
                                         mail_id: mail_id.clone(),
                                         preview: cached_mail.map(MailPreview::from),
@@ -1804,8 +1910,10 @@ impl State {
             return vec![];
         };
 
-        let key = (self.get_selected_account_id(), mailbox_id.clone());
-        let Some(Loadable::Loaded(column)) = self.mailbox_columns.get(&key) else {
+        let key = mailbox_id.clone();
+        let Some(Loadable::Loaded(column)) =
+            self.users.selected_account_ctx().mailbox_columns.get(&key)
+        else {
             return vec![];
         };
 
@@ -1898,6 +2006,104 @@ impl State {
             .into(),
         ]
     }
+}
+
+/// The users column and everything loaded below it.
+struct Users {
+    column: UserColumn,
+    ctxs: HashMap<Username, Loadable<UserCtx>>,
+}
+
+impl Users {
+    fn new() -> Self {
+        let column = UserColumn::new();
+
+        let ctxs = {
+            let selected_user = column.get_selected_entry().clone();
+
+            HashMap::from([(selected_user.username, Loadable::Loading)])
+        };
+
+        Self { column, ctxs }
+    }
+
+    fn set_accounts(&mut self, username: Username, accounts: Vec<AccountData>) {
+        self.ctxs
+            .insert(username, Loadable::Loaded(UserCtx::new(accounts)));
+    }
+
+    /// The context of the selected user, if its accounts are loaded.
+    fn selected_user_ctx(&self) -> Option<&UserCtx> {
+        let username = &self.column.get_selected_entry().username;
+        self.ctxs.get(username)?.loaded()
+    }
+
+    fn selected_user_ctx_mut(&mut self) -> Option<&mut UserCtx> {
+        let username = &self.column.get_selected_entry().username;
+        self.ctxs.get_mut(username)?.loaded_mut()
+    }
+
+    /// The context of the selected account.
+    fn selected_account_ctx(&self) -> &AccountCtx {
+        let user = self
+            .selected_user_ctx()
+            .expect("Accounts of the selected user are loaded");
+        let account_id = &user.accounts_column.get_selected_entry().id;
+
+        user.ctxs
+            .get(account_id)
+            .expect("Context of the selected account exists")
+    }
+
+    /// Like [`Self::selected_account_ctx`], but mutable.
+    fn selected_account_ctx_mut(&mut self) -> &mut AccountCtx {
+        let user = self.selected_user_ctx_mut().unwrap();
+        let account_id = &user.accounts_column.get_selected_entry().id;
+
+        user.ctxs.get_mut(account_id).unwrap()
+    }
+
+    /// The context of a specific account. Used by response handlers, which must route by the
+    /// account the request was sent for, not by the current selection.
+    fn account_ctx_mut(
+        &mut self,
+        username: &Username,
+        account_id: &AccountId,
+    ) -> Option<&mut AccountCtx> {
+        self.ctxs
+            .get_mut(username)?
+            .loaded_mut()?
+            .ctxs
+            .get_mut(account_id)
+    }
+}
+
+/// Everything loaded for one user: its accounts and the columns of each opened account.
+struct UserCtx {
+    accounts_column: AccountsColumn,
+    ctxs: HashMap<AccountId, AccountCtx>,
+}
+
+impl UserCtx {
+    fn new(accounts: Vec<AccountData>) -> Self {
+        let ctxs = accounts
+            .iter()
+            .map(|account| (account.id.clone(), AccountCtx::default()))
+            .collect();
+
+        Self {
+            accounts_column: AccountsColumn::new(accounts),
+            ctxs,
+        }
+    }
+}
+
+/// The loaded columns of one account.
+#[derive(Default)]
+struct AccountCtx {
+    mailbox_columns: HashMap<ParentMailboxId, Loadable<MailboxColumn>>,
+    thread_columns: HashMap<ThreadId, Loadable<ThreadColumn>>,
+    mail_previews: HashMap<MailId, Loadable<MailPreview>>,
 }
 
 #[derive(strum::Display, Debug, Clone, Copy)]

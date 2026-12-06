@@ -92,9 +92,11 @@ pub fn handle_request(
             mail_window,
             mail_properties,
         } => {
-            manager.with_handler(&username, async move |handler| {
+            let handler_username = username.clone();
+            manager.with_handler(&handler_username, async move |handler| {
                 vec![
                     Message::InitMailbox {
+                        username: username.clone(),
                         account_id: account_id.clone(),
                         mailbox_id: mailbox_id.clone(),
 
@@ -126,9 +128,11 @@ pub fn handle_request(
             window,
             mail_properties,
         } => {
-            manager.with_handler(&username, async move |handler| {
+            let handler_username = username.clone();
+            manager.with_handler(&handler_username, async move |handler| {
                 vec![
                     Message::SetRootMails {
+                        username: username.clone(),
                         account_id: account_id.clone(),
                         mailbox: mailbox.clone(),
                         window: window.clone(),
@@ -147,9 +151,11 @@ pub fn handle_request(
             thread_id,
             mail_properties,
         } => {
-            manager.with_handler(&username, async move |handler| {
+            let handler_username = username.clone();
+            manager.with_handler(&handler_username, async move |handler| {
                 vec![
                     Message::SetThreadMails {
+                        username: username.clone(),
                         account_id: account_id.clone(),
                         thread_id: thread_id.clone(),
                         thread_mails: handler

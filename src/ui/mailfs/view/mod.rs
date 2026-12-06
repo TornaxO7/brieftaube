@@ -56,13 +56,15 @@ fn render_path(scheme: &Scheme, state: &mut super::State, frame: &mut Frame, are
         match column_entry {
             ColumnStackEntry::Users => {}
             ColumnStackEntry::Accounts => {
-                let selected_user = &state.users_column.get_selected_entry().username;
+                let selected_user = &state.users.column.get_selected_entry().username;
                 let account = &state
-                    .accounts_column
+                    .users
+                    .ctxs
                     .get(selected_user)
-                    .expect("Account column exists")
+                    .expect("User context exists")
                     .loaded()
                     .unwrap()
+                    .accounts_column
                     .get_selected_entry()
                     .name;
 
@@ -72,8 +74,10 @@ fn render_path(scheme: &Scheme, state: &mut super::State, frame: &mut Frame, are
                 ));
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let key = (state.get_selected_account_id(), mailbox_id);
+                let key = mailbox_id;
                 let column = state
+                    .users
+                    .selected_account_ctx()
                     .mailbox_columns
                     .get(&key)
                     .expect("Column exists")
@@ -185,8 +189,10 @@ fn render_right_column(scheme: &Scheme, state: &mut super::State, frame: &mut Fr
             render_mailbox_column(scheme, ROOT_MAILBOX_ID, state, frame, area);
         }
         ColumnStackEntry::Mailbox(mailbox_id) => {
-            let key = (state.get_selected_account_id(), mailbox_id.clone());
+            let key = mailbox_id.clone();
             let center_column = state
+                .users
+                .selected_account_ctx()
                 .mailbox_columns
                 .get(&key)
                 .expect("Column exists")
@@ -223,9 +229,11 @@ fn render_right_column(scheme: &Scheme, state: &mut super::State, frame: &mut Fr
             }
         }
         ColumnStackEntry::Thread(thread_id) => {
-            let thread_key = (state.get_selected_account_id(), thread_id.clone());
+            let thread_key = thread_id.clone();
 
             match state
+                .users
+                .selected_account_ctx()
                 .thread_columns
                 .get(&thread_key)
                 .expect("Column exists")
@@ -281,7 +289,7 @@ fn render_users_column(scheme: &Scheme, state: &mut super::State, frame: &mut Fr
     let rows: Vec<Row<'_>> = {
         let mut rows = Vec::new();
 
-        for user in state.users_column.users.iter() {
+        for user in state.users.column.users.iter() {
             let row = Row::new([Cell::new(user.username.as_str())
                 .style(Style::new().fg(scheme.secondary.into_color()))]);
 
@@ -300,7 +308,7 @@ fn render_users_column(scheme: &Scheme, state: &mut super::State, frame: &mut Fr
                 .fg(scheme.on_primary_container.into_color()),
         ),
         content_area,
-        &mut state.users_column.state,
+        &mut state.users.column.state,
     );
 
     render_separation_line(scheme, frame, gutter_area);
@@ -312,7 +320,7 @@ fn render_accounts_column(
     frame: &mut Frame,
     area: Rect,
 ) {
-    let selected_user = &state.users_column.get_selected_entry().username;
+    let selected_user = &state.users.column.get_selected_entry().username;
 
     let [gutter_area, _padding, content_area] = Layout::horizontal([
         Constraint::Length(1),
@@ -322,9 +330,10 @@ fn render_accounts_column(
     .areas(area);
 
     match state
-        .accounts_column
+        .users
+        .ctxs
         .get_mut(selected_user)
-        .expect("Account column exists")
+        .expect("User context exists")
     {
         Loadable::NotLoaded => unreachable!(),
         Loadable::Loading => {
@@ -346,7 +355,8 @@ fn render_accounts_column(
 
             render_separation_line(scheme, frame, gutter_area);
         }
-        Loadable::Loaded(accounts) => {
+        Loadable::Loaded(user) => {
+            let accounts = &mut user.accounts_column;
             let rows: Vec<Row<'_>> = {
                 let mut rows = Vec::with_capacity(accounts.len());
 
@@ -385,8 +395,14 @@ fn render_mailbox_column(
     area: Rect,
 ) {
     let mailbox_column = {
-        let key = (state.get_selected_account_id(), mailbox_id);
-        match state.mailbox_columns.get_mut(&key).expect("Column exists") {
+        let key = mailbox_id;
+        match state
+            .users
+            .selected_account_ctx_mut()
+            .mailbox_columns
+            .get_mut(&key)
+            .expect("Column exists")
+        {
             Loadable::NotLoaded => unreachable!(),
             Loadable::Loading => {
                 render_loading_column(scheme, state, frame, area);
@@ -545,8 +561,14 @@ fn render_thread_column(
     ])
     .areas(area);
 
-    let key = (state.get_selected_account_id(), thread_id);
-    match state.thread_columns.get_mut(&key).unwrap() {
+    let key = thread_id;
+    match state
+        .users
+        .selected_account_ctx_mut()
+        .thread_columns
+        .get_mut(&key)
+        .unwrap()
+    {
         Loadable::NotLoaded => unreachable!(),
         Loadable::Loading => {
             frame.render_stateful_widget(
@@ -643,8 +665,14 @@ fn render_mail_preview(
     let [gutter_area, content_area] =
         Layout::horizontal([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
 
-    let key = (state.get_selected_account_id(), mail_id);
-    match state.mail_previews.get(&key).expect("State is there") {
+    let key = mail_id;
+    match state
+        .users
+        .selected_account_ctx()
+        .mail_previews
+        .get(&key)
+        .expect("State is there")
+    {
         Loadable::NotLoaded => {
             frame.render_widget(
                 Paragraph::new("Preview not loaded yet.")
