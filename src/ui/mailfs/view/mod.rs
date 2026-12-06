@@ -74,12 +74,11 @@ fn render_path(scheme: &Scheme, state: &mut super::State, frame: &mut Frame, are
                 ));
             }
             ColumnStackEntry::Mailbox(mailbox_id) => {
-                let key = mailbox_id;
                 let column = state
                     .users
                     .selected_account_ctx()
                     .mailbox_columns
-                    .get(&key)
+                    .get(&mailbox_id)
                     .expect("Column exists")
                     .loaded()
                     .expect("If it's in the center, it must be loaded");
@@ -189,12 +188,11 @@ fn render_right_column(scheme: &Scheme, state: &mut super::State, frame: &mut Fr
             render_mailbox_column(scheme, ROOT_MAILBOX_ID, state, frame, area);
         }
         ColumnStackEntry::Mailbox(mailbox_id) => {
-            let key = mailbox_id.clone();
             let center_column = state
                 .users
                 .selected_account_ctx()
                 .mailbox_columns
-                .get(&key)
+                .get(mailbox_id)
                 .expect("Column exists")
                 .loaded()
                 .expect("Center column must be loaded");
@@ -229,13 +227,11 @@ fn render_right_column(scheme: &Scheme, state: &mut super::State, frame: &mut Fr
             }
         }
         ColumnStackEntry::Thread(thread_id) => {
-            let thread_key = thread_id.clone();
-
             match state
                 .users
                 .selected_account_ctx()
                 .thread_columns
-                .get(&thread_key)
+                .get(thread_id)
                 .expect("Column exists")
             {
                 Loadable::NotLoaded => unreachable!(),
@@ -395,12 +391,11 @@ fn render_mailbox_column(
     area: Rect,
 ) {
     let mailbox_column = {
-        let key = mailbox_id;
         match state
             .users
             .selected_account_ctx_mut()
             .mailbox_columns
-            .get_mut(&key)
+            .get_mut(&mailbox_id)
             .expect("Column exists")
         {
             Loadable::NotLoaded => unreachable!(),
@@ -561,12 +556,11 @@ fn render_thread_column(
     ])
     .areas(area);
 
-    let key = thread_id;
     match state
         .users
         .selected_account_ctx_mut()
         .thread_columns
-        .get_mut(&key)
+        .get_mut(&thread_id)
         .unwrap()
     {
         Loadable::NotLoaded => unreachable!(),
@@ -665,12 +659,11 @@ fn render_mail_preview(
     let [gutter_area, content_area] =
         Layout::horizontal([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
 
-    let key = mail_id;
     match state
         .users
         .selected_account_ctx()
         .mail_previews
-        .get(&key)
+        .get(&mail_id)
         .expect("State is there")
     {
         Loadable::NotLoaded => {
