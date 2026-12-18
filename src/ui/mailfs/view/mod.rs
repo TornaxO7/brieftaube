@@ -476,18 +476,15 @@ fn render_mailbox_column(
                             PLACEHOLDER
                         };
 
-                        let subject = data
-                            .subject
-                            .as_ref()
-                            .map(|s| s.as_str())
-                            .unwrap_or("<No subject>");
+                        let (subject, subject_style) =
+                            get_subject_cell(scheme, data.subject.as_ref());
 
                         let received_at = data.received_at.format("%b %e, %Y").to_string();
 
                         Row::new([
                             Cell::from(unread_symbol)
                                 .style(Style::new().fg(scheme.primary_container.into_color())),
-                            Cell::from(subject).style(Style::new().fg(scheme.primary.into_color())),
+                            Cell::from(subject).style(subject_style),
                             Cell::from(received_at)
                                 .style(Style::new().fg(scheme.on_tertiary_container.into_color())),
                         ])
@@ -596,24 +593,22 @@ fn render_thread_column(
                         PLACEHOLDER
                     };
 
-                    let subject = mail
-                        .subject
-                        .as_ref()
-                        .map(|s| {
-                            if mail.has_attachment {
-                                format!("{} {}", PAPERCLIP, s)
-                            } else {
-                                s.clone()
-                            }
-                        })
-                        .unwrap_or("<No subject>".to_string());
+                    let (subject, subject_style) = {
+                        let (subject, style) = get_subject_cell(scheme, mail.subject.as_ref());
+
+                        if mail.has_attachment {
+                            (format!("{} {}", PAPERCLIP, subject), style)
+                        } else {
+                            (subject.to_string(), style)
+                        }
+                    };
 
                     let received_at = mail.received_at.format("%b %e, %Y").to_string();
 
                     rows.push(Row::new([
                         Cell::from(unread_symbol)
                             .style(Style::new().fg(scheme.primary_container.into_color())),
-                        Cell::from(subject).style(Style::new().fg(scheme.primary.into_color())),
+                        Cell::from(subject).style(subject_style),
                         Cell::from(received_at)
                             .style(Style::new().fg(scheme.on_tertiary_container.into_color())),
                     ]));
@@ -936,6 +931,27 @@ fn format_size(size: usize) -> String {
     }
 
     format!("{size} B")
+}
+
+fn get_subject_cell<'a>(scheme: &Scheme, subject: Option<&'a String>) -> (&'a str, Style) {
+    match subject {
+        Some(subject) => {
+            let subject = subject.trim();
+
+            if subject.is_empty() {
+                (
+                    "Empty subject",
+                    Style::new().fg(scheme.error.into_color()).italic(),
+                )
+            } else {
+                (subject, Style::new().fg(scheme.primary.into_color()))
+            }
+        }
+        None => (
+            "Empty subject",
+            Style::new().fg(scheme.error.into_color()).italic(),
+        ),
+    }
 }
 
 struct SelectionCtx<SelectionIterator: Iterator<Item = bool> = std::iter::Empty<bool>> {
