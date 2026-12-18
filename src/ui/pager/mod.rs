@@ -161,7 +161,7 @@ impl State {
             UserAction::NavigateHalfPageUp => self.navigate_half_page_up(),
             UserAction::FocusNextTab => self.focus_next_tab(),
 
-            UserAction::EditBody => self.edit_body(),
+            UserAction::EditMail => self.edit_body(),
 
             UserAction::ReadBodyInEditor => self.read_body_in_editor(),
             UserAction::ReadTextBodyInEditor => self.read_text_body_in_editor(),

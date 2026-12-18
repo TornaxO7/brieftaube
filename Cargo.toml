@@ -43,6 +43,7 @@ tokio = { version = "1.52", features = [
   "tokio-macros",
   "macros",
   "sync",
+  "process",
 ] }
 
 tracing = "0.1"

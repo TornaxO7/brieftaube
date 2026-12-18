@@ -98,7 +98,7 @@ impl Ui {
                 // We need to drop the event stream because `crossterm` starts a backend-thread which listens on `stdin`
                 // and conflicts with the upcoming editor.
                 drop(event_stream);
-                msgs.extend(pending_editor.run());
+                msgs.extend(pending_editor.run().await);
                 event_stream = crossterm::event::EventStream::new();
 
                 terminal
@@ -368,11 +368,14 @@ struct PendingEditor {
 }
 
 impl PendingEditor {
-    fn run(self) -> Vec<Message> {
-        (self.callback)(Self::open_editor(self.content, self.ty))
+    async fn run(self) -> Vec<Message> {
+        (self.callback)(Self::open_editor(self.content, self.ty).await)
     }
 
-    fn open_editor(content: String, ty: EditorContentType) -> Result<String, OpenEditorError> {
+    async fn open_editor(
+        content: String,
+        ty: EditorContentType,
+    ) -> Result<String, OpenEditorError> {
         let editor = CONFIG
             .get()
             .unwrap()
@@ -397,21 +400,22 @@ impl PendingEditor {
             crate::get_runtime_file_path(filename)?
         };
 
-        std::fs::write(&tmp_file_path, content)?;
+        tokio::fs::write(&tmp_file_path, content).await?;
         disable_raw_mode()?;
         std::io::stdout().execute(LeaveAlternateScreen)?;
 
-        std::process::Command::new(editor)
+        tokio::process::Command::new(editor)
             .arg(&tmp_file_path)
-            .status()?;
+            .status()
+            .await?;
 
         std::io::stdout().execute(EnterAlternateScreen)?;
         enable_raw_mode()?;
 
-        let editor_content = std::fs::read_to_string(&tmp_file_path)?;
+        let editor_content = tokio::fs::read_to_string(&tmp_file_path).await?;
 
         // oh no, we couldn't remove the temporary file... anyways
-        let _ignore = std::fs::remove_file(tmp_file_path);
+        let _ignore = tokio::fs::remove_file(tmp_file_path).await;
 
         Ok(editor_content)
     }

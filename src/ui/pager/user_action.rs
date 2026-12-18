@@ -32,7 +32,7 @@ pub enum UserAction {
     #[strum(message = "Open text body")]
     OpenTextBody,
 
-    EditBody,
+    EditMail,
 
     #[strum(message = "Navigate to the next (below) mailbox.")]
     NavigateDown,
