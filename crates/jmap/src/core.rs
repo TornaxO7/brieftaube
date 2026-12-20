@@ -2,6 +2,7 @@ use ahash::AHashMap;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
+#[serde(transparent)]
 pub struct Id(String);
 
 impl Id {
@@ -44,6 +45,7 @@ pub enum CapabilityURI {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
+#[serde(transparent)]
 pub struct State(String);
 
 impl From<String> for State {
@@ -125,18 +127,18 @@ impl From<(&str, serde_json::Value, &str)> for Invocation {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Request {
-    pub using: Vec<CapabilityURI>,
-    pub method_calls: Vec<Invocation>,
-    pub created_ids: Option<AHashMap<Id, Id>>,
+    using: Vec<CapabilityURI>,
+    method_calls: Vec<Invocation>,
+    created_ids: Option<AHashMap<Id, Id>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Response {
     #[serde(deserialize_with = "deserialize_method_responses")]
-    pub method_responses: Vec<Result<Invocation, MethodCallError>>,
-    pub created_ids: Option<AHashMap<Id, Id>>,
-    pub session_state: State,
+    method_responses: Vec<Result<Invocation, MethodCallError>>,
+    created_ids: Option<AHashMap<Id, Id>>,
+    session_state: State,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -147,6 +149,14 @@ impl From<(serde_json::Value, &str)> for MethodCallError {
     fn from(err: (serde_json::Value, &str)) -> Self {
         Self((err.0, err.1.into()))
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ResultReference {
+    result_of: Id,
+    name: String,
+    path: String,
 }
 
 fn deserialize_method_responses<'de, D>(
