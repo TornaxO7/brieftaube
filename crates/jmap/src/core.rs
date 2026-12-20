@@ -15,6 +15,10 @@ impl Id {
 
         Self(id)
     }
+
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
 }
 
 impl From<String> for Id {
