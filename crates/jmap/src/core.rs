@@ -1,5 +1,5 @@
 use ahash::AHashMap;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
 pub struct Id(String);
@@ -27,16 +27,36 @@ impl From<String> for Id {
     }
 }
 
+impl From<&str> for Id {
+    fn from(id: &str) -> Self {
+        Self(id.to_string())
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
 pub enum CapabilityURI {
     #[serde(rename = "urn:ietf:params:jmap:core")]
     Core,
+    #[serde(rename = "urn:ietf:params:jmap:mail")]
+    Mail,
     #[serde(untagged)]
     Other(String),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
 pub struct State(String);
+
+impl From<String> for State {
+    fn from(state: String) -> Self {
+        Self(state)
+    }
+}
+
+impl From<&str> for State {
+    fn from(state: &str) -> Self {
+        Self(state.into())
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -86,6 +106,22 @@ pub enum AccountCapabilities {
     Other(serde_json::Value),
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct Invocation((String, serde_json::Value, Id));
+
+impl From<(String, serde_json::Value, Id)> for Invocation {
+    fn from(invocation: (String, serde_json::Value, Id)) -> Self {
+        Self(invocation)
+    }
+}
+
+impl From<(&str, serde_json::Value, &str)> for Invocation {
+    fn from(value: (&str, serde_json::Value, &str)) -> Self {
+        Self((value.0.into(), value.1, value.2.into()))
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Request {
@@ -94,22 +130,168 @@ pub struct Request {
     pub created_ids: Option<AHashMap<Id, Id>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Invocation((MethodCall, Id));
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum MethodCall {}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Response {
+    #[serde(deserialize_with = "deserialize_method_responses")]
     pub method_responses: Vec<Result<Invocation, MethodCallError>>,
-    pub created_ids: Option<Vec<Id>>,
+    pub created_ids: Option<AHashMap<Id, Id>>,
     pub session_state: State,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub struct MethodCallError(());
+pub struct MethodCallError((serde_json::Value, Id));
+
+impl From<(serde_json::Value, &str)> for MethodCallError {
+    fn from(err: (serde_json::Value, &str)) -> Self {
+        Self((err.0, err.1.into()))
+    }
+}
+
+fn deserialize_method_responses<'de, D>(
+    d: D,
+) -> Result<Vec<Result<Invocation, MethodCallError>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let raw = Vec::<(String, serde_json::Value, Id)>::deserialize(d)?;
+    raw.into_iter()
+        .map(|(name, args, id)| {
+            if name == "error" {
+                Ok(Err(MethodCallError((args, id))))
+            } else {
+                Ok(Ok(Invocation((name, args, id))))
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    // Example from https://jmap.io/spec/rfc8620/#section-3.3.1
+    #[test]
+    fn example_request() {
+        let request_string = r#"
+{
+  "using": [ "urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail" ],
+  "methodCalls": [
+    [ "method1", {
+      "arg1": "arg1data",
+      "arg2": "arg2data"
+    }, "c1" ],
+    [ "method2", {
+      "arg1": "arg1data"
+    }, "c2" ],
+    [ "method3", {}, "c3" ]
+  ]
+}
+    "#;
+
+        let request: Request = serde_json::from_str(request_string).unwrap();
+
+        assert_eq!(
+            request.using,
+            vec![CapabilityURI::Core, CapabilityURI::Mail]
+        );
+
+        assert_eq!(
+            request.method_calls,
+            vec![
+                (
+                    "method1",
+                    json!({
+                        "arg1": "arg1data",
+                        "arg2": "arg2data",
+                    }),
+                    "c1"
+                )
+                    .into(),
+                (
+                    "method2",
+                    json!({
+                        "arg1": "arg1data"
+                    }),
+                    "c2"
+                )
+                    .into(),
+                ("method3", json!({}), "c3").into()
+            ]
+        );
+
+        assert_eq!(request.created_ids, None);
+    }
+
+    // Example from https://jmap.io/spec/rfc8620/#section-3.4.1
+    #[test]
+    fn example_response() {
+        let response_string = r#"
+             {
+  "methodResponses": [
+    [ "method1", {
+      "arg1": 3,
+      "arg2": "foo"
+    }, "c1" ],
+    [ "method2", {
+      "isBlah": true
+    }, "c2" ],
+    [ "anotherResponseFromMethod2", {
+      "data": 10,
+      "yetmoredata": "Hello"
+    }, "c2"],
+    [ "error", {
+      "type":"unknownMethod"
+    }, "c3" ]
+  ],
+  "sessionState": "75128aab4b1b"
+}
+         "#;
+
+        let response: Response = serde_json::from_str(response_string).unwrap();
+
+        assert_eq!(
+            response.method_responses,
+            vec![
+                Ok((
+                    "method1",
+                    json!({
+                        "arg1": 3,
+                        "arg2": "foo"
+                    }),
+                    "c1".into()
+                )
+                    .into()),
+                Ok((
+                    "method2",
+                    json!({
+                        "isBlah": true
+                    }),
+                    "c2"
+                )
+                    .into()),
+                Ok((
+                    "anotherResponseFromMethod2",
+                    json!({
+                        "data": 10,
+                        "yetmoredata": "Hello"
+                    }),
+                    "c2"
+                )
+                    .into()),
+                Err((
+                    json!({
+                        "type": "unknownMethod"
+                    }),
+                    "c3"
+                )
+                    .into())
+            ]
+        );
+        assert_eq!(response.created_ids, None);
+        assert_eq!(response.session_state, "75128aab4b1b".into());
+    }
+}
