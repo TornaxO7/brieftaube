@@ -1,6 +1,38 @@
-use crate::types::*;
 use ahash::AHashMap;
 use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
+pub struct Id(String);
+
+impl Id {
+    pub fn new() -> Self {
+        let id = format!(
+            "brieftaube-{}",
+            std::iter::repeat_with(fastrand::alphanumeric)
+                .take(10)
+                .collect::<String>()
+        );
+
+        Self(id)
+    }
+}
+
+impl From<String> for Id {
+    fn from(id: String) -> Self {
+        Self(id)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
+pub enum CapabilityURI {
+    #[serde(rename = "urn:ietf:params:jmap:core")]
+    Core,
+    #[serde(untagged)]
+    Other(String),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
+pub struct State(String);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,7 +87,7 @@ pub enum AccountCapabilities {
 pub struct Request {
     pub using: Vec<CapabilityURI>,
     pub method_calls: Vec<Invocation>,
-    pub created_ids: Option<Vec<Id>>,
+    pub created_ids: Option<AHashMap<Id, Id>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -69,7 +101,11 @@ pub enum MethodCall {}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Response {
-    pub method_responses: Vec<Invocation>,
+    pub method_responses: Vec<Result<Invocation, MethodCallError>>,
     pub created_ids: Option<Vec<Id>>,
     pub session_state: State,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MethodCallError(());

@@ -9,4 +9,5 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 ahash = { version = "0.8", features = ["serde"] }
+fastrand = "2.5"
 reqwest = { version = "0.13", features = ["json"] }
