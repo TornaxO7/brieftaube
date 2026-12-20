@@ -64,4 +64,25 @@ mod tests {
         );
         assert_eq!(err.limit, None);
     }
+
+    #[test]
+    fn example2() {
+        let err_str = r#"
+{
+  "type": "urn:ietf:params:jmap:error:limit",
+  "limit": "maxSizeRequest",
+  "status": 400,
+  "detail": "The request is larger than the server is willing to process."
+}"#;
+
+        let err: RequestError = serde_json::from_str(err_str).unwrap();
+
+        assert_eq!(err.ty, RequestErrorType::Limit);
+        assert_eq!(err.limit, Some("maxSizeRequest".into()));
+        assert_eq!(err.status, 400);
+        assert_eq!(
+            err.detail,
+            Some("The request is larger than the server is willing to process.".into())
+        );
+    }
 }
