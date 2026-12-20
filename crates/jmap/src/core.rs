@@ -40,6 +40,8 @@ pub enum CapabilityURI {
     Core,
     #[serde(rename = "urn:ietf:params:jmap:mail")]
     Mail,
+    #[serde(rename = "urn:ietf:params:jmap:contacts")]
+    Contacts,
     #[serde(untagged)]
     Other(String),
 }
@@ -63,7 +65,7 @@ impl From<&str> for State {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
-    pub capabilities: AHashMap<CapabilityURI, Capabilities>,
+    pub capabilities: Capabilities,
     pub accounts: AHashMap<Id, Account>,
     pub primary_accounts: AHashMap<CapabilityURI, Id>,
     pub username: String,
@@ -74,14 +76,19 @@ pub struct Session {
     pub state: State,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum Capabilities {
-    Core(JmapCoreCapabilities),
-    Other(serde_json::Value),
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Capabilities {
+    #[serde(rename = "urn:ietf:params:jmap:core")]
+    core: JmapCoreCapabilities,
+    #[serde(rename = "urn:ietf:params:jmap:mail")]
+    mail: Option<JmapMailCapabilities>,
+    #[serde(rename = "urn:ietf:params:jmap:contacts")]
+    contacts: Option<JmapContactsCapabilities>,
+    #[serde(flatten)]
+    other: AHashMap<CapabilityURI, serde_json::Value>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct JmapCoreCapabilities {
     max_size_upload: u64,
@@ -94,6 +101,14 @@ pub struct JmapCoreCapabilities {
     collation_algorithms: Vec<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JmapMailCapabilities {}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JmapContactsCapabilities {}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Account {
@@ -103,8 +118,9 @@ pub struct Account {
     pub account_capabilities: AHashMap<CapabilityURI, AccountCapabilities>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AccountCapabilities {
+    #[serde(untagged)]
     Other(serde_json::Value),
 }
 
@@ -183,6 +199,184 @@ where
 mod tests {
     use super::*;
     use serde_json::json;
+
+    mod session {
+        use super::*;
+
+        #[test]
+        fn simple_session_example() {
+            let session_response_str = r#"
+            {
+  "capabilities": {
+    "urn:ietf:params:jmap:core": {
+      "maxSizeUpload": 50000000,
+      "maxConcurrentUpload": 8,
+      "maxSizeRequest": 10000000,
+      "maxConcurrentRequests": 8,
+      "maxCallsInRequest": 32,
+      "maxObjectsInGet": 256,
+      "maxObjectsInSet": 128,
+      "collationAlgorithms": [
+        "i;ascii-numeric",
+        "i;ascii-casemap",
+        "i;unicode-casemap"
+      ]
+    },
+    "urn:ietf:params:jmap:mail": {},
+    "urn:ietf:params:jmap:contacts": {},
+    "https://example.com/apis/foobar": {
+      "maxFoosFinangled": 42
+    }
+  },
+  "accounts": {
+    "A13824": {
+      "name": "john@example.com",
+      "isPersonal": true,
+      "isReadOnly": false,
+      "accountCapabilities": {
+        "urn:ietf:params:jmap:mail": {
+          "maxMailboxesPerEmail": null,
+          "maxMailboxDepth": 10
+        },
+        "urn:ietf:params:jmap:contacts": {
+        }
+      }
+    },
+    "A97813": {
+      "name": "jane@example.com",
+      "isPersonal": false,
+      "isReadOnly": true,
+      "accountCapabilities": {
+        "urn:ietf:params:jmap:mail": {
+          "maxMailboxesPerEmail": 1,
+          "maxMailboxDepth": 10
+        }
+      }
+    }
+  },
+  "primaryAccounts": {
+    "urn:ietf:params:jmap:mail": "A13824",
+    "urn:ietf:params:jmap:contacts": "A13824"
+  },
+  "username": "john@example.com",
+  "apiUrl": "https://jmap.example.com/api/",
+  "downloadUrl": "https://jmap.example.com/download/{accountId}/{blobId}/{name}?accept={type}",
+  "uploadUrl": "https://jmap.example.com/upload/{accountId}/",
+  "eventSourceUrl": "https://jmap.example.com/eventsource/?types={types}&closeafter={closeafter}&ping={ping}",
+  "state": "75128aab4b1b"}"#;
+
+            let session: Session = serde_json::from_str(session_response_str).unwrap();
+
+            assert_eq!(
+                session.capabilities.core,
+                JmapCoreCapabilities {
+                    max_size_upload: 50000000,
+                    max_concurrent_upload: 8,
+                    max_size_request: 10000000,
+                    max_concurrent_requests: 8,
+                    max_calls_in_request: 32,
+                    max_objects_in_get: 256,
+                    max_objects_in_set: 128,
+                    collation_algorithms: vec![
+                        "i;ascii-numeric".into(),
+                        "i;ascii-casemap".into(),
+                        "i;unicode-casemap".into()
+                    ]
+                }
+            );
+
+            assert_eq!(session.capabilities.mail.unwrap(), JmapMailCapabilities {});
+
+            assert_eq!(
+                session.capabilities.contacts.unwrap(),
+                JmapContactsCapabilities {}
+            );
+
+            let mut other_capabilities = session.capabilities.other.iter();
+            let next = other_capabilities.next().unwrap();
+            assert_eq!(
+                next.0,
+                &CapabilityURI::Other("https://example.com/apis/foobar".into())
+            );
+            assert_eq!(
+                next.1,
+                &json!({
+                    "maxFoosFinangled": 42
+                })
+            );
+
+            assert!(other_capabilities.next().is_none());
+
+            fn caps_value(caps: &AccountCapabilities) -> &serde_json::Value {
+                match caps {
+                    AccountCapabilities::Other(value) => value,
+                }
+            }
+
+            assert_eq!(session.accounts.len(), 2);
+
+            let john = &session.accounts[&Id::from("A13824")];
+            assert_eq!(john.name, "john@example.com");
+            assert!(john.is_personal);
+            assert!(!john.is_read_only);
+            assert_eq!(john.account_capabilities.len(), 2);
+            assert_eq!(
+                caps_value(&john.account_capabilities[&CapabilityURI::Mail]),
+                &json!({
+                    "maxMailboxesPerEmail": null,
+                    "maxMailboxDepth": 10
+                })
+            );
+            assert_eq!(
+                caps_value(&john.account_capabilities[&CapabilityURI::Contacts]),
+                &json!({})
+            );
+
+            let jane = &session.accounts[&Id::from("A97813")];
+            assert_eq!(jane.name, "jane@example.com");
+            assert!(!jane.is_personal);
+            assert!(jane.is_read_only);
+            assert_eq!(jane.account_capabilities.len(), 1);
+            assert_eq!(
+                caps_value(&jane.account_capabilities[&CapabilityURI::Mail]),
+                &json!({
+                    "maxMailboxesPerEmail": 1,
+                    "maxMailboxDepth": 10
+                })
+            );
+            assert!(
+                !jane
+                    .account_capabilities
+                    .contains_key(&CapabilityURI::Contacts)
+            );
+
+            assert_eq!(session.primary_accounts.len(), 2);
+            assert_eq!(
+                session.primary_accounts[&CapabilityURI::Mail],
+                Id::from("A13824")
+            );
+            assert_eq!(
+                session.primary_accounts[&CapabilityURI::Contacts],
+                Id::from("A13824")
+            );
+
+            assert_eq!(session.username, "john@example.com");
+            assert_eq!(session.api_url, "https://jmap.example.com/api/");
+            assert_eq!(
+                session.download_url,
+                "https://jmap.example.com/download/{accountId}/{blobId}/{name}?accept={type}"
+            );
+            assert_eq!(
+                session.upload_url,
+                "https://jmap.example.com/upload/{accountId}/"
+            );
+            assert_eq!(
+                session.event_source_url,
+                "https://jmap.example.com/eventsource/?types={types}&closeafter={closeafter}&ping={ping}"
+            );
+            assert_eq!(session.state, State::from("75128aab4b1b"));
+        }
+    }
 
     mod requests {
         use super::*;

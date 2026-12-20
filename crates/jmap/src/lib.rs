@@ -42,7 +42,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn exmaple1() {
+    fn request_unsupported_capability_error() {
         let err_str = r#"
 {
   "type": "urn:ietf:params:jmap:error:unknownCapability",
@@ -66,7 +66,7 @@ mod tests {
     }
 
     #[test]
-    fn example2() {
+    fn request_too_big_for_server() {
         let err_str = r#"
 {
   "type": "urn:ietf:params:jmap:error:limit",
