@@ -3,6 +3,8 @@ use crate::{Error, core::*};
 #[derive(Debug)]
 pub struct Client {
     client: reqwest::Client,
+
+    session: Session,
 }
 
 impl Client {
@@ -20,7 +22,7 @@ impl Client {
 
         let session: Session = request.send().await?.error_for_status()?.json().await?;
 
-        todo!()
+        Ok(Self { client, session })
     }
 }
 

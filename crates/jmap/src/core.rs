@@ -129,14 +129,16 @@ impl From<(&str, serde_json::Value, &str)> for Invocation {
 pub struct Request {
     using: Vec<CapabilityURI>,
     method_calls: Vec<Invocation>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     created_ids: Option<AHashMap<Id, Id>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Response {
     #[serde(deserialize_with = "deserialize_method_responses")]
     method_responses: Vec<Result<Invocation, MethodCallError>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     created_ids: Option<AHashMap<Id, Id>>,
     session_state: State,
 }
@@ -179,14 +181,35 @@ where
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use serde_json::json;
 
-    use super::*;
+    mod requests {
+        use super::*;
 
-    // Example from https://jmap.io/spec/rfc8620/#section-3.3.1
-    #[test]
-    fn example_request() {
-        let request_string = r#"
+        #[test]
+        fn example_send_request() {
+            let request = Request {
+                using: vec![CapabilityURI::Core],
+                method_calls: vec![
+                    ("method1", json!({}), "c1").into(),
+                    ("method2", json!({}), "c2").into(),
+                ],
+                created_ids: None,
+            };
+
+            let request_str = serde_json::to_string(&request).unwrap();
+
+            assert_eq!(
+                request_str,
+                r#"{"using":["urn:ietf:params:jmap:core"],"methodCalls":[["method1",{},"c1"],["method2",{},"c2"]]}"#
+            );
+        }
+
+        // Example from https://jmap.io/spec/rfc8620/#section-3.3.1
+        #[test]
+        fn example_receive_request() {
+            let request_string = r#"
 {
   "using": [ "urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail" ],
   "methodCalls": [
@@ -202,44 +225,48 @@ mod tests {
 }
     "#;
 
-        let request: Request = serde_json::from_str(request_string).unwrap();
+            let request: Request = serde_json::from_str(request_string).unwrap();
 
-        assert_eq!(
-            request.using,
-            vec![CapabilityURI::Core, CapabilityURI::Mail]
-        );
+            assert_eq!(
+                request.using,
+                vec![CapabilityURI::Core, CapabilityURI::Mail]
+            );
 
-        assert_eq!(
-            request.method_calls,
-            vec![
-                (
-                    "method1",
-                    json!({
-                        "arg1": "arg1data",
-                        "arg2": "arg2data",
-                    }),
-                    "c1"
-                )
-                    .into(),
-                (
-                    "method2",
-                    json!({
-                        "arg1": "arg1data"
-                    }),
-                    "c2"
-                )
-                    .into(),
-                ("method3", json!({}), "c3").into()
-            ]
-        );
+            assert_eq!(
+                request.method_calls,
+                vec![
+                    (
+                        "method1",
+                        json!({
+                            "arg1": "arg1data",
+                            "arg2": "arg2data",
+                        }),
+                        "c1"
+                    )
+                        .into(),
+                    (
+                        "method2",
+                        json!({
+                            "arg1": "arg1data"
+                        }),
+                        "c2"
+                    )
+                        .into(),
+                    ("method3", json!({}), "c3").into()
+                ]
+            );
 
-        assert_eq!(request.created_ids, None);
+            assert_eq!(request.created_ids, None);
+        }
     }
 
-    // Example from https://jmap.io/spec/rfc8620/#section-3.4.1
-    #[test]
-    fn example_response() {
-        let response_string = r#"
+    mod responses {
+        use super::*;
+
+        // Example from https://jmap.io/spec/rfc8620/#section-3.4.1
+        #[test]
+        fn example_response() {
+            let response_string = r#"
              {
   "methodResponses": [
     [ "method1", {
@@ -261,47 +288,48 @@ mod tests {
 }
          "#;
 
-        let response: Response = serde_json::from_str(response_string).unwrap();
+            let response: Response = serde_json::from_str(response_string).unwrap();
 
-        assert_eq!(
-            response.method_responses,
-            vec![
-                Ok((
-                    "method1",
-                    json!({
-                        "arg1": 3,
-                        "arg2": "foo"
-                    }),
-                    "c1".into()
-                )
-                    .into()),
-                Ok((
-                    "method2",
-                    json!({
-                        "isBlah": true
-                    }),
-                    "c2"
-                )
-                    .into()),
-                Ok((
-                    "anotherResponseFromMethod2",
-                    json!({
-                        "data": 10,
-                        "yetmoredata": "Hello"
-                    }),
-                    "c2"
-                )
-                    .into()),
-                Err((
-                    json!({
-                        "type": "unknownMethod"
-                    }),
-                    "c3"
-                )
-                    .into())
-            ]
-        );
-        assert_eq!(response.created_ids, None);
-        assert_eq!(response.session_state, "75128aab4b1b".into());
+            assert_eq!(
+                response.method_responses,
+                vec![
+                    Ok((
+                        "method1",
+                        json!({
+                            "arg1": 3,
+                            "arg2": "foo"
+                        }),
+                        "c1".into()
+                    )
+                        .into()),
+                    Ok((
+                        "method2",
+                        json!({
+                            "isBlah": true
+                        }),
+                        "c2"
+                    )
+                        .into()),
+                    Ok((
+                        "anotherResponseFromMethod2",
+                        json!({
+                            "data": 10,
+                            "yetmoredata": "Hello"
+                        }),
+                        "c2"
+                    )
+                        .into()),
+                    Err((
+                        json!({
+                            "type": "unknownMethod"
+                        }),
+                        "c3"
+                    )
+                        .into())
+                ]
+            );
+            assert_eq!(response.created_ids, None);
+            assert_eq!(response.session_state, "75128aab4b1b".into());
+        }
     }
 }
