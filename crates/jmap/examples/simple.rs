@@ -4,7 +4,7 @@ use serde_json::json;
 #[tokio::main]
 async fn main() {
     let client = Client::new(
-        "http://localhost:50000".into(),
+        "http://localhost:50000",
         ("admin@example.org", "4EQSU9CDT0mccfgK").into(),
     )
     .await

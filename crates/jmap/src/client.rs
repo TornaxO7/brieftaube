@@ -1,3 +1,6 @@
+use reqwest::RequestBuilder;
+use serde_json::json;
+
 use crate::core::*;
 
 #[derive(thiserror::Error, Debug)]
@@ -23,9 +26,12 @@ pub struct Client {
 }
 
 impl Client {
-    pub async fn new(server_url: String, cred: Credentials) -> Result<Self, ClientInitError> {
+    pub async fn new<S: AsRef<str>>(
+        server_url: S,
+        cred: Credentials,
+    ) -> Result<Self, ClientInitError> {
         let session_url = {
-            let server = reqwest::Url::parse(server_url.as_str())
+            let server = reqwest::Url::parse(server_url.as_ref())
                 .map_err(ClientInitError::ParseServerUrl)?;
             server
                 .join("/.well-known/jmap")
@@ -81,6 +87,71 @@ impl Client {
         }
 
         Ok(response.json().await.unwrap())
+    }
+
+    fn auth_request(&self, request: RequestBuilder) -> RequestBuilder {
+        match &self.cred {
+            Credentials::BasicAuth { username, password } => {
+                request.basic_auth(username, Some(password))
+            }
+            Credentials::BearerToken(token) => request.bearer_auth(token),
+        }
+    }
+}
+
+/// Binary data thingy
+///
+/// See https://jmap.io/spec/rfc8620/#section-6
+impl Client {
+    pub async fn upload_blob(
+        &self,
+        account_id: Id,
+        blob_id: Id,
+        ty: String,
+        size: u64,
+    ) -> Result<Vec<u8>, RequestError> {
+        self.inner_blob(&self.session.upload_url, account_id, blob_id, ty, size)
+            .await
+    }
+
+    pub async fn download_blob(
+        &self,
+        account_id: Id,
+        blob_id: Id,
+        ty: String,
+        size: u64,
+    ) -> Result<Vec<u8>, RequestError> {
+        self.inner_blob(&self.session.download_url, account_id, blob_id, ty, size)
+            .await
+    }
+
+    async fn inner_blob(
+        &self,
+        url: &str,
+        account_id: Id,
+        blob_id: Id,
+        ty: String,
+        size: u64,
+    ) -> Result<Vec<u8>, RequestError> {
+        let post = self.auth_request(self.client.post(url));
+
+        let response = post
+            .json(&json!({
+                "accountId": account_id,
+                "blob_id": blob_id,
+                "type": ty,
+                "size": size
+            }))
+            .send()
+            .await
+            .unwrap();
+
+        let status = response.status();
+        if !status.is_success() {
+            return Err(response.json().await.unwrap());
+        }
+
+        Ok(response.bytes().await.unwrap().to_vec())
     }
 }
 
