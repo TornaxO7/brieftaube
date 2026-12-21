@@ -1,4 +1,4 @@
-use jmap::client::Client;
+use jmap::{client::Client, core::requests::Echo};
 use serde_json::json;
 
 #[tokio::main]
@@ -11,6 +11,10 @@ async fn main() {
     .unwrap();
 
     let mut request = jmap::core::Request::new();
-    request.echo(json!({}));
-    dbg!(client.send(request).await);
+
+    request.push(Echo(json!({
+        "hello": 45
+    })));
+
+    dbg!(client.send(request).await.unwrap());
 }

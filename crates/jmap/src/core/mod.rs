@@ -1,5 +1,6 @@
-mod requests;
+pub mod requests;
 
+use crate::core::requests::MethodCallObject;
 use ahash::AHashMap;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -162,15 +163,47 @@ impl Request {
         Self::default()
     }
 
-    pub fn echo<T: Serialize>(&mut self, args: T) {
-        self.method_calls.push(
-            (
-                "Core/echo".to_string(),
-                serde_json::to_value(&args).unwrap(),
-                Id::new(),
-            )
-                .into(),
-        );
+    pub fn push<M>(&mut self, method_call: M) -> ResultReferenceBuilder
+    where
+        M: MethodCallObject,
+    {
+        let id = self.next_method_call_id();
+        let invocation: Invocation =
+            (M::method_name().into(), method_call.arguments(), id.clone()).into();
+
+        self.method_calls.push(invocation);
+
+        ResultReferenceBuilder::new(id, M::method_name())
+    }
+
+    // pub fn get<O: ObjGet>(&mut self, obj: O) -> ResultReference {
+    //     self.push_method_call(format!("{}/get", O::name()), json!(obj));
+    // }
+
+    // pub fn query<O: ObjQuery>(&mut self, obj: O) {
+    //     self.push_method_call(format!("{}/query", O::name()), json!(obj));
+    // }
+
+    // fn push_method_call(
+    //     &mut self,
+    //     method_call_name: String,
+    //     arguments: serde_json::Value,
+    // ) -> ResultReference {
+    //     let id = self.next_method_call_id();
+
+    //     let invocation: Invocation = (method_call_name, arguments, id).into();
+    //     self.method_calls.push(invocation);
+
+    //     // TODO: HERE
+    //     ResultReference {
+    //         result_of: id,
+    //         name: method_call_name,
+    //         path: (),
+    //     }
+    // }
+
+    fn next_method_call_id(&self) -> Id {
+        Id(format!("b{}", self.method_calls.len()))
     }
 }
 
@@ -182,6 +215,12 @@ impl Default for Request {
             created_ids: None,
         }
     }
+}
+
+#[derive(Debug, Clone)]
+pub enum RequestValue<T> {
+    Value(T),
+    Reference(ResultReference),
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -242,6 +281,30 @@ pub struct ResultReference {
     result_of: Id,
     name: String,
     path: String,
+}
+
+pub struct ResultReferenceBuilder {
+    result_of: Id,
+    name: String,
+}
+
+impl ResultReferenceBuilder {
+    pub fn new<S: Into<String>>(result_of: Id, name: S) -> Self {
+        Self {
+            result_of,
+            name: name.into(),
+        }
+    }
+
+    pub fn build<S: Into<String>>(self, path: S) -> ResultReference {
+        let Self { result_of, name } = self;
+
+        ResultReference {
+            path: path.into(),
+            result_of,
+            name,
+        }
+    }
 }
 
 fn deserialize_method_responses<'de, D>(
