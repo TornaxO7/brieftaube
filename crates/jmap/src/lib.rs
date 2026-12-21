@@ -1,13 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-mod client;
-mod core;
+pub mod client;
+pub mod jmap_core;
 
 #[derive(thiserror::Error, Debug)]
-pub enum Error {
-    #[error(transparent)]
-    Http(#[from] reqwest::Error),
-}
+pub enum Error {}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct RequestError {
@@ -35,6 +32,10 @@ pub enum RequestErrorType {
     #[error(r#" The request was not processed as it would have exceeded one of the request limits defined on the capability object, such as maxSizeRequest, maxCallsInRequest, or maxConcurrentRequests. A "limit" property MUST also be present on the "problem details" object, containing the name of the limit being applied."#)]
     #[serde(rename = "urn:ietf:params:jmap:error:limit")]
     Limit,
+
+    #[serde(untagged)]
+    #[error("{0}")]
+    Other(String),
 }
 
 #[cfg(test)]

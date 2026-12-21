@@ -1,4 +1,22 @@
-use crate::{Error, core::*};
+use crate::jmap_core::*;
+
+#[derive(thiserror::Error, Debug)]
+pub enum ClientInitError {
+    #[error("Couldn't parse `server_url`: {0}")]
+    ParseServerUrl(url::ParseError),
+
+    #[error("Couldn't send session request: {0}")]
+    SendRequest(reqwest::Error),
+
+    #[error("Got {status}:\n{body}")]
+    HttpError {
+        status: reqwest::StatusCode,
+        body: String,
+    },
+
+    #[error("Couldn't parse jmap session response as json:\n{0}")]
+    ParseJmapSessionResponse(reqwest::Error),
+}
 
 #[derive(Debug)]
 pub struct Client {
@@ -8,8 +26,14 @@ pub struct Client {
 }
 
 impl Client {
-    pub async fn new(server_url: String, cred: Credentials) -> Result<Self, Error> {
-        let session_url = format!("{}/.well-known/jmap", server_url);
+    pub async fn new(server_url: String, cred: Credentials) -> Result<Self, ClientInitError> {
+        let session_url = {
+            let server = reqwest::Url::parse(server_url.as_str())
+                .map_err(ClientInitError::ParseServerUrl)?;
+            server
+                .join("/.well-known/jmap")
+                .map_err(ClientInitError::ParseServerUrl)?
+        };
         let client = reqwest::Client::new();
 
         let request = client.get(session_url);
@@ -20,7 +44,20 @@ impl Client {
             Credentials::BearerToken(token) => request.bearer_auth(token),
         };
 
-        let session: Session = request.send().await?.error_for_status()?.json().await?;
+        let response = request.send().await.map_err(ClientInitError::SendRequest)?;
+        let status = response.status();
+        if !status.is_success() {
+            let body = response
+                .text()
+                .await
+                .unwrap_or("Couldn't retrieve error body. Connection maybe got aborted?".into());
+            return Err(ClientInitError::HttpError { status, body });
+        }
+
+        let session: Session = response
+            .json()
+            .await
+            .map_err(ClientInitError::ParseJmapSessionResponse)?;
 
         Ok(Self { client, session })
     }

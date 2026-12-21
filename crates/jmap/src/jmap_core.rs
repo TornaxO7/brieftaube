@@ -34,6 +34,12 @@ impl From<&str> for Id {
     }
 }
 
+impl Default for Id {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
 pub enum CapabilityURI {
     #[serde(rename = "urn:ietf:params:jmap:core")]
@@ -62,7 +68,7 @@ impl From<&str> for State {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
     pub capabilities: Capabilities,
@@ -76,7 +82,7 @@ pub struct Session {
     pub state: State,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct Capabilities {
     #[serde(rename = "urn:ietf:params:jmap:core")]
     core: JmapCoreCapabilities,
@@ -88,7 +94,7 @@ pub struct Capabilities {
     other: AHashMap<CapabilityURI, serde_json::Value>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct JmapCoreCapabilities {
     max_size_upload: u64,
@@ -154,13 +160,12 @@ pub struct Request {
 pub struct Response {
     #[serde(deserialize_with = "deserialize_method_responses")]
     method_responses: Vec<Result<Invocation, MethodCallError>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     created_ids: Option<AHashMap<Id, Id>>,
     session_state: State,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
+#[serde(transparent)]
 pub struct MethodCallError((serde_json::Value, Id));
 
 impl From<(serde_json::Value, &str)> for MethodCallError {
