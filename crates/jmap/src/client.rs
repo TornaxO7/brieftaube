@@ -1,4 +1,4 @@
-use crate::jmap_core::*;
+use crate::core::*;
 
 #[derive(thiserror::Error, Debug)]
 pub enum ClientInitError {
@@ -8,11 +8,8 @@ pub enum ClientInitError {
     #[error("Couldn't send session request: {0}")]
     SendRequest(reqwest::Error),
 
-    #[error("Got {status}:\n{body}")]
-    HttpError {
-        status: reqwest::StatusCode,
-        body: String,
-    },
+    #[error(transparent)]
+    RequestError(RequestError),
 
     #[error("Couldn't parse jmap session response as json:\n{0}")]
     ParseJmapSessionResponse(reqwest::Error),
@@ -21,8 +18,8 @@ pub enum ClientInitError {
 #[derive(Debug)]
 pub struct Client {
     client: reqwest::Client,
-
     session: Session,
+    cred: Credentials,
 }
 
 impl Client {
@@ -37,7 +34,7 @@ impl Client {
         let client = reqwest::Client::new();
 
         let request = client.get(session_url);
-        let request = match cred {
+        let request = match &cred {
             Credentials::BasicAuth { username, password } => {
                 request.basic_auth(username, Some(password))
             }
@@ -51,7 +48,9 @@ impl Client {
                 .text()
                 .await
                 .unwrap_or("Couldn't retrieve error body. Connection maybe got aborted?".into());
-            return Err(ClientInitError::HttpError { status, body });
+
+            let request_error: RequestError = serde_json::from_str(&body).unwrap();
+            return Err(ClientInitError::RequestError(request_error));
         }
 
         let session: Session = response
@@ -59,7 +58,29 @@ impl Client {
             .await
             .map_err(ClientInitError::ParseJmapSessionResponse)?;
 
-        Ok(Self { client, session })
+        Ok(Self {
+            client,
+            session,
+            cred,
+        })
+    }
+
+    pub async fn send(&self, request: Request) -> Result<Response, RequestError> {
+        let post = self.client.post(&self.session.api_url);
+        let post = match &self.cred {
+            Credentials::BasicAuth { username, password } => {
+                post.basic_auth(username, Some(password))
+            }
+            Credentials::BearerToken(token) => post.bearer_auth(token),
+        };
+
+        let response = post.json(&request).send().await.unwrap();
+        let status = response.status();
+        if !status.is_success() {
+            return Err(response.json().await.unwrap());
+        }
+
+        Ok(response.json().await.unwrap())
     }
 }
 

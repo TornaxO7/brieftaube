@@ -1,11 +1,16 @@
 use jmap::client::Client;
+use serde_json::json;
 
 #[tokio::main]
 async fn main() {
-    let _client = Client::new(
+    let client = Client::new(
         "http://localhost:50000".into(),
         ("admin@example.org", "4EQSU9CDT0mccfgK").into(),
     )
     .await
     .unwrap();
+
+    let mut request = jmap::core::Request::new();
+    request.echo(json!({}));
+    dbg!(client.send(request).await);
 }
