@@ -68,3 +68,12 @@ pub enum Credentials {
     BasicAuth { username: String, password: String },
     BearerToken(String),
 }
+
+impl From<(&str, &str)> for Credentials {
+    fn from(cred: (&str, &str)) -> Self {
+        Self::BasicAuth {
+            username: cred.0.into(),
+            password: cred.1.into(),
+        }
+    }
+}

@@ -12,3 +12,6 @@ url = "2.5"
 ahash = { version = "0.8", features = ["serde"] }
 fastrand = "2.5"
 reqwest = { version = "0.13", features = ["json"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["full"] }
