@@ -71,14 +71,7 @@ impl Client {
     }
 
     pub async fn send(&self, request: Request) -> Result<Response, RequestError> {
-        let post = self.client.post(&self.session.api_url);
-        let post = match &self.cred {
-            Credentials::BasicAuth { username, password } => {
-                post.basic_auth(username, Some(password))
-            }
-            Credentials::BearerToken(token) => post.bearer_auth(token),
-        };
-
+        let post = self.auth_request(self.client.post(&self.session.api_url));
         let response = post.json(&request).send().await.unwrap();
         let status = response.status();
         if !status.is_success() {
