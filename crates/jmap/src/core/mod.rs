@@ -2,6 +2,7 @@ pub mod requests;
 pub mod responses;
 
 pub use requests::Request;
+pub use responses::Response;
 
 use ahash::AHashMap;
 use serde::{Deserialize, Serialize};
