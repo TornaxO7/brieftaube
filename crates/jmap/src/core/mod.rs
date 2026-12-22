@@ -8,6 +8,11 @@ pub use responses::Response;
 use ahash::AHashMap;
 use serde::{Deserialize, Serialize};
 
+use crate::mail::{
+    AccountMailCapabilities, AccountSubmissionCapabilities, AccountVacationResponseCapabilities,
+    JmapMailCapabilities, JmapSubmissionCapabilities, JmapVacationResponseCapabilities,
+};
+
 #[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
 #[serde(transparent)]
 pub struct Id(String);
@@ -93,8 +98,14 @@ pub struct Session {
 pub struct Capabilities {
     #[serde(rename = "urn:ietf:params:jmap:core")]
     core: JmapCoreCapabilities,
+
     #[serde(rename = "urn:ietf:params:jmap:mail")]
     mail: Option<JmapMailCapabilities>,
+    #[serde(rename = "urn:ietf:params:jmap:submission")]
+    submissions: Option<JmapSubmissionCapabilities>,
+    #[serde(rename = "urn:ietf:params:jmap:vacationresponse")]
+    vacation_response: Option<JmapVacationResponseCapabilities>,
+
     #[serde(rename = "urn:ietf:params:jmap:contacts")]
     contacts: Option<JmapContactsCapabilities>,
     #[serde(flatten)]
@@ -116,13 +127,9 @@ pub struct JmapCoreCapabilities {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub struct JmapMailCapabilities {}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
 pub struct JmapContactsCapabilities {}
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Account {
     pub name: String,
@@ -131,8 +138,11 @@ pub struct Account {
     pub account_capabilities: AHashMap<CapabilityURI, AccountCapabilities>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub enum AccountCapabilities {
+    Mail(AccountMailCapabilities),
+    Submission(AccountSubmissionCapabilities),
+    VacationResponse(AccountVacationResponseCapabilities),
     #[serde(untagged)]
     Other(serde_json::Value),
 }
@@ -303,9 +313,16 @@ mod tests {
 
             assert!(other_capabilities.next().is_none());
 
-            fn caps_value(caps: &AccountCapabilities) -> &serde_json::Value {
+            fn caps_value(caps: &AccountCapabilities) -> serde_json::Value {
                 match caps {
-                    AccountCapabilities::Other(value) => value,
+                    AccountCapabilities::Mail(mail) => serde_json::to_value(mail).unwrap(),
+                    AccountCapabilities::Submission(submission) => {
+                        serde_json::to_value(submission).unwrap()
+                    }
+                    AccountCapabilities::VacationResponse(vacation_response) => {
+                        serde_json::to_value(vacation_response).unwrap()
+                    }
+                    AccountCapabilities::Other(value) => value.clone(),
                 }
             }
 
@@ -318,14 +335,14 @@ mod tests {
             assert_eq!(john.account_capabilities.len(), 2);
             assert_eq!(
                 caps_value(&john.account_capabilities[&CapabilityURI::Mail]),
-                &json!({
+                json!({
                     "maxMailboxesPerEmail": null,
                     "maxMailboxDepth": 10
                 })
             );
             assert_eq!(
                 caps_value(&john.account_capabilities[&CapabilityURI::Contacts]),
-                &json!({})
+                json!({})
             );
 
             let jane = &session.accounts[&Id::from("A97813")];
@@ -335,7 +352,7 @@ mod tests {
             assert_eq!(jane.account_capabilities.len(), 1);
             assert_eq!(
                 caps_value(&jane.account_capabilities[&CapabilityURI::Mail]),
-                &json!({
+                json!({
                     "maxMailboxesPerEmail": 1,
                     "maxMailboxDepth": 10
                 })

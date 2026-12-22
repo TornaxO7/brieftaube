@@ -74,7 +74,7 @@ impl Request {
 impl Default for Request {
     fn default() -> Self {
         Self {
-            using: vec![CapabilityURI::Core],
+            using: vec![CapabilityURI::Core, CapabilityURI::Mail],
             method_calls: vec![],
             created_ids: None,
         }
