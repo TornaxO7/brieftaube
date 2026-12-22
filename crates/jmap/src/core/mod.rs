@@ -1,7 +1,7 @@
 pub mod requests;
 pub mod responses;
 
-pub use requests::Request;
+pub use requests::{Request, RequestError, RequestErrorType};
 pub use responses::Response;
 
 use ahash::AHashMap;
@@ -156,39 +156,6 @@ impl From<(&str, serde_json::Value, &str)> for Invocation {
 pub enum RequestValue<T> {
     Value(T),
     Reference(ResultReference),
-}
-
-#[derive(thiserror::Error, Debug, Serialize, Deserialize)]
-#[error("")]
-pub struct RequestError {
-    #[serde(rename = "type")]
-    pub ty: RequestErrorType,
-    pub status: u16,
-    pub detail: Option<String>,
-    pub limit: Option<String>,
-}
-
-#[derive(thiserror::Error, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub enum RequestErrorType {
-    #[error(r#"The client included a capability in the "using" property of the request that the server does not support."#)]
-    #[serde(rename = "urn:ietf:params:jmap:error:unknownCapability")]
-    UnknownCapability,
-
-    #[error(r#" The content type of the request was not `application/json` or the request did not parse as I-JSON."#)]
-    #[serde(rename = "urn:ietf:params:jmap:error:notJSON")]
-    NotJson,
-
-    #[error(r#" The request parsed as JSON but did not match the type signature of the Request object."#)]
-    #[serde(rename = "urn:ietf:params:jmap:error:notRequest")]
-    NotRequest,
-
-    #[error(r#" The request was not processed as it would have exceeded one of the request limits defined on the capability object, such as maxSizeRequest, maxCallsInRequest, or maxConcurrentRequests. A "limit" property MUST also be present on the "problem details" object, containing the name of the limit being applied."#)]
-    #[serde(rename = "urn:ietf:params:jmap:error:limit")]
-    Limit,
-
-    #[serde(untagged)]
-    #[error("{0}")]
-    Other(String),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -403,129 +370,6 @@ mod tests {
                 "https://jmap.example.com/eventsource/?types={types}&closeafter={closeafter}&ping={ping}"
             );
             assert_eq!(session.state, State::from("75128aab4b1b"));
-        }
-    }
-
-    mod requests {
-        use crate::core::requests::Request;
-
-        use super::*;
-
-        #[test]
-        fn example_send_request() {
-            let request = Request {
-                using: vec![CapabilityURI::Core],
-                method_calls: vec![
-                    ("method1", json!({}), "c1").into(),
-                    ("method2", json!({}), "c2").into(),
-                ],
-                created_ids: None,
-            };
-
-            let request_str = serde_json::to_string(&request).unwrap();
-
-            assert_eq!(
-                request_str,
-                r#"{"using":["urn:ietf:params:jmap:core"],"methodCalls":[["method1",{},"c1"],["method2",{},"c2"]]}"#
-            );
-        }
-
-        // Example from https://jmap.io/spec/rfc8620/#section-3.3.1
-        #[test]
-        fn example_receive_request() {
-            let request_string = r#"
-{
-  "using": [ "urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail" ],
-  "methodCalls": [
-    [ "method1", {
-      "arg1": "arg1data",
-      "arg2": "arg2data"
-    }, "c1" ],
-    [ "method2", {
-      "arg1": "arg1data"
-    }, "c2" ],
-    [ "method3", {}, "c3" ]
-  ]
-}
-    "#;
-
-            let request: Request = serde_json::from_str(request_string).unwrap();
-
-            assert_eq!(
-                request.using,
-                vec![CapabilityURI::Core, CapabilityURI::Mail]
-            );
-
-            assert_eq!(
-                request.method_calls,
-                vec![
-                    (
-                        "method1",
-                        json!({
-                            "arg1": "arg1data",
-                            "arg2": "arg2data",
-                        }),
-                        "c1"
-                    )
-                        .into(),
-                    (
-                        "method2",
-                        json!({
-                            "arg1": "arg1data"
-                        }),
-                        "c2"
-                    )
-                        .into(),
-                    ("method3", json!({}), "c3").into()
-                ]
-            );
-
-            assert_eq!(request.created_ids, None);
-        }
-
-        #[test]
-        fn request_unsupported_capability_error() {
-            let err_str = r#"
-{
-  "type": "urn:ietf:params:jmap:error:unknownCapability",
-  "status": 400,
-  "detail": "The Request object used capability 'https://example.com/apis/foobar', which is not supported by this server."
-}
-        "#;
-
-            let err: RequestError = serde_json::from_str(err_str).unwrap();
-
-            assert_eq!(err.ty, RequestErrorType::UnknownCapability);
-            assert_eq!(err.status, 400);
-            assert_eq!(
-            err.detail,
-            Some(
-                r#"The Request object used capability 'https://example.com/apis/foobar', which is not supported by this server."#
-                    .into()
-            )
-        );
-            assert_eq!(err.limit, None);
-        }
-
-        #[test]
-        fn request_too_big_for_server() {
-            let err_str = r#"
-{
-  "type": "urn:ietf:params:jmap:error:limit",
-  "limit": "maxSizeRequest",
-  "status": 400,
-  "detail": "The request is larger than the server is willing to process."
-}"#;
-
-            let err: RequestError = serde_json::from_str(err_str).unwrap();
-
-            assert_eq!(err.ty, RequestErrorType::Limit);
-            assert_eq!(err.limit, Some("maxSizeRequest".into()));
-            assert_eq!(err.status, 400);
-            assert_eq!(
-                err.detail,
-                Some("The request is larger than the server is willing to process.".into())
-            );
         }
     }
 }
