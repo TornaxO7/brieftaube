@@ -5,7 +5,7 @@ use serde_json::json;
 async fn main() {
     let client = Client::new(
         "http://localhost:50000",
-        ("admin@example.org", "4EQSU9CDT0mccfgK").into(),
+        ("admin@example.org", "epic-password").into(),
     )
     .await
     .unwrap();

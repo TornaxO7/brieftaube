@@ -1,6 +1,7 @@
 pub mod requests;
+pub mod responses;
 
-use crate::core::requests::MethodCallObject;
+use crate::core::{requests::MethodCallObject, responses::MethodResponse};
 use ahash::AHashMap;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -230,6 +231,14 @@ pub struct Response {
     method_responses: Vec<Result<Invocation, MethodCallError>>,
     created_ids: Option<AHashMap<Id, Id>>,
     session_state: State,
+}
+
+impl Response {
+    pub fn pop<T: MethodResponse>(&mut self) -> Option<Result<T, MethodCallError>> {
+        self.method_responses
+            .pop()
+            .map(|response_call| response_call.map(|method_response| method_response.into()))
+    }
 }
 
 #[derive(thiserror::Error, Debug, Serialize, Deserialize)]
