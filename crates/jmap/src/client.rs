@@ -1,7 +1,6 @@
+use crate::core::{requests::Request, responses::Response, *};
 use reqwest::RequestBuilder;
 use serde_json::json;
-
-use crate::core::{requests::Request, *};
 
 #[derive(thiserror::Error, Debug)]
 pub enum ClientInitError {
