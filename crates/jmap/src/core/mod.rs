@@ -5,13 +5,12 @@ pub mod responses;
 pub use requests::{Request, RequestError, RequestErrorType};
 pub use responses::Response;
 
-use ahash::AHashMap;
-use serde::{Deserialize, Serialize};
-
-use crate::mail::{
+use crate::mail::capabilities::{
     AccountMailCapabilities, AccountSubmissionCapabilities, AccountVacationResponseCapabilities,
     JmapMailCapabilities, JmapSubmissionCapabilities, JmapVacationResponseCapabilities,
 };
+use ahash::AHashMap;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Hash, PartialEq, Eq)]
 #[serde(transparent)]

@@ -1,0 +1,94 @@
+mod requests;
+
+use crate::core::Id;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MailboxData {
+    pub id: Id,
+    pub name: Option<String>,
+    pub parent_id: Option<Option<Id>>,
+    pub role: Option<Role>,
+    pub sort_order: Option<u32>,
+    pub total_emails: Option<u64>,
+    pub unread_mails: Option<u64>,
+    pub total_threads: Option<u64>,
+    pub unread_threads: Option<u64>,
+    pub my_rights: Option<MailboxRights>,
+    pub is_subscribed: Option<bool>,
+}
+
+impl MailboxData {
+    pub fn merge(&mut self, other: MailboxData) {
+        self.id = other.id;
+
+        if let Some(name) = other.name {
+            self.name = Some(name);
+        }
+
+        if let Some(parent_id) = other.parent_id {
+            self.parent_id = Some(parent_id);
+        }
+
+        if let Some(role) = other.role {
+            self.role = Some(role);
+        }
+
+        if let Some(sort_order) = other.sort_order {
+            self.sort_order = Some(sort_order);
+        }
+
+        if let Some(total_emails) = other.total_emails {
+            self.total_emails = Some(total_emails);
+        }
+
+        if let Some(unread_mails) = other.unread_mails {
+            self.unread_mails = Some(unread_mails);
+        }
+
+        if let Some(total_threads) = other.total_threads {
+            self.total_threads = Some(total_threads);
+        }
+
+        if let Some(unread_threads) = other.unread_threads {
+            self.unread_threads = Some(unread_threads);
+        }
+
+        if let Some(my_rights) = other.my_rights {
+            self.my_rights = Some(my_rights);
+        }
+
+        if let Some(is_subscribed) = other.is_subscribed {
+            self.is_subscribed = Some(is_subscribed);
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub enum Role {
+    Archive,
+    Drafts,
+    Important,
+    Inbox,
+    Junk,
+    Sent,
+    Trash,
+    Other(String),
+    #[default]
+    None,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct MailboxRights {
+    pub may_read_items: bool,
+    pub may_add_items: bool,
+    pub may_remove_items: bool,
+    pub may_set_seen: bool,
+    pub may_set_keywords: bool,
+    pub may_create_child: bool,
+    pub may_rename: bool,
+    pub may_delete: bool,
+    pub may_submit: bool,
+}
