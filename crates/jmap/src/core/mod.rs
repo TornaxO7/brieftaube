@@ -1,6 +1,7 @@
 pub mod push;
 pub mod requests;
 pub mod responses;
+pub mod result_reference;
 
 pub use requests::{Request, RequestError, RequestErrorType};
 pub use responses::Response;
@@ -124,6 +125,7 @@ pub struct JmapCoreCapabilities {
     collation_algorithms: Vec<String>,
 }
 
+// TODO: Move to contacts crate
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct JmapContactsCapabilities {}
@@ -159,44 +161,6 @@ impl From<(String, serde_json::Value, Id)> for Invocation {
 impl From<(&str, serde_json::Value, &str)> for Invocation {
     fn from(value: (&str, serde_json::Value, &str)) -> Self {
         Self((value.0.into(), value.1, value.2.into()))
-    }
-}
-
-#[derive(Debug, Clone)]
-pub enum RequestValue<T> {
-    Value(T),
-    Reference(ResultReference),
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct ResultReference {
-    result_of: Id,
-    name: String,
-    path: String,
-}
-
-pub struct ResultReferenceBuilder {
-    result_of: Id,
-    name: String,
-}
-
-impl ResultReferenceBuilder {
-    pub fn new<S: Into<String>>(result_of: Id, name: S) -> Self {
-        Self {
-            result_of,
-            name: name.into(),
-        }
-    }
-
-    pub fn build<S: Into<String>>(self, path: S) -> ResultReference {
-        let Self { result_of, name } = self;
-
-        ResultReference {
-            path: path.into(),
-            result_of,
-            name,
-        }
     }
 }
 

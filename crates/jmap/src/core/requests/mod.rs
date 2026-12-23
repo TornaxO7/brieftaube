@@ -2,8 +2,8 @@ mod echo;
 
 pub use echo::*;
 
-use crate::core::{CapabilityURI, Id, Invocation, ResultReferenceBuilder};
-use ahash::AHashMap;
+use crate::core::{CapabilityURI, Id, Invocation, result_reference::ResultReferenceBuilder};
+use ahash::{AHashMap, AHashSet};
 use serde::{Deserialize, Serialize};
 
 #[derive(thiserror::Error, Debug, Serialize, Deserialize)]
@@ -42,7 +42,7 @@ pub enum RequestErrorType {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Request {
-    pub(crate) using: Vec<CapabilityURI>,
+    pub(crate) using: AHashSet<CapabilityURI>,
     pub(crate) method_calls: Vec<Invocation>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) created_ids: Option<AHashMap<Id, Id>>,
@@ -53,17 +53,18 @@ impl Request {
         Self::default()
     }
 
-    pub fn push<M>(&mut self, method_call: M) -> ResultReferenceBuilder
-    where
-        M: MethodCallObject,
-    {
-        let id = self.next_method_call_id();
-        let invocation: Invocation =
-            (M::method_name().into(), method_call.arguments(), id.clone()).into();
+    pub fn push<M: MethodCallObject>(&mut self, method_call: M) -> M::ResultRef {
+        let call_id = Id(format!("b{}", self.method_calls.len()));
 
-        self.method_calls.push(invocation);
+        self.using.insert(M::capability());
 
-        ResultReferenceBuilder::new(id, M::method_name())
+        self.method_calls.push(Invocation((
+            M::method().into(),
+            method_call.arguments(),
+            call_id.clone(),
+        )));
+
+        M::ResultRef::new(call_id, M::method())
     }
 
     fn next_method_call_id(&self) -> Id {
@@ -74,15 +75,20 @@ impl Request {
 impl Default for Request {
     fn default() -> Self {
         Self {
-            using: vec![CapabilityURI::Core, CapabilityURI::Mail],
+            using: AHashSet::from([CapabilityURI::Core, CapabilityURI::Mail]),
             method_calls: vec![],
             created_ids: None,
         }
     }
 }
 
+// TODO: Find out
 pub trait MethodCallObject {
-    fn method_name() -> &'static str;
+    type ResultRef: ResultReferenceBuilder;
+
+    fn capability() -> CapabilityURI;
+
+    fn method() -> &'static str;
 
     fn arguments(&self) -> serde_json::Value;
 }
@@ -95,7 +101,7 @@ mod tests {
     #[test]
     fn example_send_request() {
         let request = Request {
-            using: vec![CapabilityURI::Core],
+            using: AHashSet::from([CapabilityURI::Core]),
             method_calls: vec![
                 ("method1", json!({}), "c1").into(),
                 ("method2", json!({}), "c2").into(),
@@ -134,7 +140,7 @@ mod tests {
 
         assert_eq!(
             request.using,
-            vec![CapabilityURI::Core, CapabilityURI::Mail]
+            AHashSet::from([CapabilityURI::Core, CapabilityURI::Mail])
         );
 
         assert_eq!(

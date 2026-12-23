@@ -1,0 +1,33 @@
+pub mod arg;
+pub mod get;
+pub mod query;
+
+use crate::core::Id;
+use serde::Serialize;
+use std::marker::PhantomData;
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ResultReference<T> {
+    result_of: Id,
+    name: &'static str,
+    path: &'static str,
+
+    #[serde(skip)]
+    _phantom: PhantomData<T>,
+}
+
+impl<T> ResultReference<T> {
+    pub(crate) fn new(result_of: Id, name: &'static str, path: &'static str) -> Self {
+        Self {
+            result_of,
+            name,
+            path,
+            _phantom: PhantomData,
+        }
+    }
+}
+
+pub trait ResultReferenceBuilder {
+    fn new(call_id: Id, method: &'static str) -> Self;
+}
