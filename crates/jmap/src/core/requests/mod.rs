@@ -53,7 +53,7 @@ impl Request {
         Self::default()
     }
 
-    pub fn push<M: MethodCallObject>(&mut self, method_call: M) -> M::ResultRef {
+    pub fn push<M: MethodCallObject>(&mut self, method_call: M) -> M::ResultRefBuilder {
         let call_id = Id(format!("b{}", self.method_calls.len()));
 
         self.using.insert(M::capability());
@@ -64,11 +64,7 @@ impl Request {
             call_id.clone(),
         )));
 
-        M::ResultRef::new(call_id, M::method())
-    }
-
-    fn next_method_call_id(&self) -> Id {
-        Id(format!("b{}", self.method_calls.len()))
+        M::ResultRefBuilder::new(call_id, M::method())
     }
 }
 
@@ -82,9 +78,9 @@ impl Default for Request {
     }
 }
 
-// TODO: Find out
 pub trait MethodCallObject {
-    type ResultRef: ResultReferenceBuilder;
+    /// The returning result reference builder if we need it.
+    type ResultRefBuilder: ResultReferenceBuilder;
 
     fn capability() -> CapabilityURI;
 

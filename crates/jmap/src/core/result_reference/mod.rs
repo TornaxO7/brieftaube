@@ -31,3 +31,11 @@ impl<T> ResultReference<T> {
 pub trait ResultReferenceBuilder {
     fn new(call_id: Id, method: &'static str) -> Self;
 }
+
+/// The default reference builder for method calls which
+/// don't return a result reference.
+impl ResultReferenceBuilder for () {
+    fn new(_call_id: Id, _method: &'static str) -> Self {
+        ()
+    }
+}

@@ -1,5 +1,7 @@
 use super::ResultReference;
 
+/// The type wrapper for an argument for a method call.
+#[derive(Debug, Clone)]
 pub enum Arg<T> {
     Value(T),
     Ref(ResultReference<T>),

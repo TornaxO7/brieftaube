@@ -1,10 +1,16 @@
-use crate::core::requests::MethodCallObject;
+use crate::core::{CapabilityURI, requests::MethodCallObject};
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Echo(pub serde_json::Value);
 
 impl MethodCallObject for Echo {
-    fn method_name() -> &'static str {
+    type ResultRefBuilder = ();
+
+    fn capability() -> CapabilityURI {
+        CapabilityURI::Core
+    }
+
+    fn method() -> &'static str {
         "Core/echo"
     }
 
