@@ -1,10 +1,13 @@
-use crate::core::{CapabilityURI, MethodCallObject};
+use crate::{
+    core::{CapabilityURI, MethodRequest, result_reference::query::QueryResultReferenceBuilder},
+    mail::mailboxes::Mailbox,
+};
 
 #[derive(Debug)]
 pub struct MailboxQueryRequest {}
 
-impl MethodCallObject for MailboxQueryRequest {
-    type ResultRefBuilder = todo!();
+impl MethodRequest for MailboxQueryRequest {
+    type ResultRefBuilder = QueryResultReferenceBuilder<Mailbox>;
 
     fn capability() -> CapabilityURI {
         CapabilityURI::Mail
@@ -18,6 +21,9 @@ impl MethodCallObject for MailboxQueryRequest {
         todo!()
     }
 }
+
+// == Result reference
+impl QueryResultReferenceBuilder<Mailbox> {}
 
 #[derive(Debug)]
 pub struct MailboxQueryResponse {}

@@ -5,8 +5,8 @@ mod responses;
 pub mod result_reference;
 
 pub use echo::Echo;
-pub use requests::{MethodCallObject, Request, RequestError, RequestErrorType};
-pub use responses::Response;
+pub use requests::{MethodRequest, Request, RequestError, RequestErrorType};
+pub use responses::{MethodResponse, Response};
 
 use crate::mail::capabilities::{
     AccountMailCapabilities, AccountSubmissionCapabilities, AccountVacationResponseCapabilities,
@@ -152,7 +152,7 @@ pub enum AccountCapabilities {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(transparent)]
-pub struct Invocation((String, serde_json::Value, Id));
+pub struct Invocation(pub(crate) (String, serde_json::Value, Id));
 
 impl From<(String, serde_json::Value, Id)> for Invocation {
     fn from(invocation: (String, serde_json::Value, Id)) -> Self {

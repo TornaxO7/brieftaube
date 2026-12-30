@@ -18,7 +18,7 @@ async fn root_mailbox_query() {
             .primary_account(jmap::core::CapabilityURI::Mail)
             .unwrap()
             .clone(),
-        ids: None,
+        ids: Some(query_result_reference.ids().into()),
         properties: None,
     });
 

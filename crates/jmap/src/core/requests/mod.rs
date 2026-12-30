@@ -20,7 +20,7 @@ impl Request {
         Self::default()
     }
 
-    pub fn push<M: MethodCallObject>(&mut self, method_call: M) -> M::ResultRefBuilder {
+    pub fn push<M: MethodRequest>(&mut self, method_call: M) -> M::ResultRefBuilder {
         let call_id = Id(format!("b{}", self.method_calls.len()));
 
         self.using.insert(M::capability());
@@ -45,7 +45,7 @@ impl Default for Request {
     }
 }
 
-pub trait MethodCallObject {
+pub trait MethodRequest {
     /// The returning result reference builder if we need it.
     type ResultRefBuilder: ResultReferenceBuilder;
 

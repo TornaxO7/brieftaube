@@ -1,9 +1,9 @@
-use crate::core::{CapabilityURI, requests::MethodCallObject};
+use crate::core::{CapabilityURI, requests::MethodRequest};
 
 #[derive(Debug, Default)]
 pub struct Echo(pub serde_json::Value);
 
-impl MethodCallObject for Echo {
+impl MethodRequest for Echo {
     type ResultRefBuilder = ();
 
     fn capability() -> CapabilityURI {

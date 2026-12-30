@@ -1,18 +1,22 @@
 use crate::{
-    core::{CapabilityURI, Id, MethodCallObject, result_reference::get::GetResultReferenceBuilder},
+    core::{
+        CapabilityURI, Id, Invocation, MethodRequest, MethodResponse, State,
+        result_reference::{arg::MethodArgument, get::GetResultReferenceBuilder},
+    },
     mail::mailboxes::Mailbox,
 };
 use ahash::AHashSet;
+use serde::Deserialize;
 
 // == Method call
 #[derive(Debug)]
 pub struct MailboxGetRequest {
     pub account_id: Id,
-    pub ids: Option<Vec<Id>>,
+    pub ids: Option<MethodArgument<Vec<Id>>>,
     pub properties: Option<AHashSet<super::Property>>,
 }
 
-impl MethodCallObject for MailboxGetRequest {
+impl MethodRequest for MailboxGetRequest {
     type ResultRefBuilder = GetResultReferenceBuilder<Mailbox>;
 
     fn capability() -> CapabilityURI {
@@ -29,7 +33,24 @@ impl MethodCallObject for MailboxGetRequest {
 }
 
 // == Result reference
+impl GetResultReferenceBuilder<Mailbox> {}
 
 // == Response
-#[derive(Debug)]
-pub struct MailboxGetResponse {}
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MailboxGetResponse {
+    pub account_id: Id,
+    pub state: State,
+    pub list: Vec<Mailbox>,
+    pub not_found: Vec<Id>,
+}
+
+impl From<Invocation> for MailboxGetResponse {
+    fn from(inv: Invocation) -> Self {
+        let data = inv.0;
+        debug_assert_eq!(data.0, MailboxGetRequest::method());
+        serde_json::from_value(data.1).unwrap()
+    }
+}
+
+impl MethodResponse for MailboxGetResponse {}
