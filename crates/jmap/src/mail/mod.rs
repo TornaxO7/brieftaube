@@ -1,2 +1,4 @@
-pub mod capabilities;
-pub mod mailboxes;
+pub(crate) mod capabilities;
+mod mailboxes;
+
+pub use mailboxes::MailboxGetRequest;

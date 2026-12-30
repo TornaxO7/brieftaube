@@ -1,9 +1,11 @@
+mod echo;
 pub mod push;
-pub mod requests;
-pub mod responses;
+mod requests;
+mod responses;
 pub mod result_reference;
 
-pub use requests::{Request, RequestError, RequestErrorType};
+pub use echo::Echo;
+pub use requests::{MethodCallObject, Request, RequestError, RequestErrorType};
 pub use responses::Response;
 
 use crate::mail::capabilities::{

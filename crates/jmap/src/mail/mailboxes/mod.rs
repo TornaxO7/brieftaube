@@ -1,11 +1,15 @@
-pub mod requests;
+mod get;
+mod query;
+
+pub use get::{MailboxGetRequest, MailboxGetResponse};
+pub use query::{MailboxQueryRequest, MailboxQueryResponse};
 
 use crate::core::Id;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MailboxData {
+pub struct Mailbox {
     pub id: Id,
     pub name: Option<String>,
     #[serde(
@@ -29,8 +33,8 @@ pub struct MailboxData {
     pub is_subscribed: Option<bool>,
 }
 
-impl MailboxData {
-    pub fn merge(&mut self, other: MailboxData) {
+impl Mailbox {
+    pub fn merge(&mut self, other: Mailbox) {
         self.id = other.id;
 
         if let Some(name) = other.name {
@@ -101,4 +105,20 @@ pub struct MailboxRights {
     pub may_rename: bool,
     pub may_delete: bool,
     pub may_submit: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash, Copy)]
+#[serde(rename_all = "camelCase")]
+pub enum Property {
+    Id,
+    Name,
+    ParentId,
+    Role,
+    SortOrder,
+    TotalEmails,
+    UnreadEmails,
+    TotalThreads,
+    UnreadThreads,
+    MyRights,
+    IsSubscribed,
 }

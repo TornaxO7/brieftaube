@@ -1,6 +1,7 @@
-use crate::core::{requests::Request, responses::Response, *};
 use reqwest::RequestBuilder;
 use serde_json::json;
+
+use crate::core::{CapabilityURI, Id, Request, RequestError, Response, Session};
 
 #[derive(thiserror::Error, Debug)]
 pub enum ClientInitError {
@@ -79,6 +80,10 @@ impl Client {
         }
 
         Ok(response.json().await.unwrap())
+    }
+
+    pub fn primary_account(&self, capability: CapabilityURI) -> Option<&Id> {
+        self.session.primary_accounts.get(&capability)
     }
 
     fn auth_request(&self, request: RequestBuilder) -> RequestBuilder {
