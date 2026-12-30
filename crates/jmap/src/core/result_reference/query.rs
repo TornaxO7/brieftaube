@@ -1,10 +1,20 @@
-use crate::core::{Id, result_reference::ResultReferenceBuilder};
+use crate::core::{
+    Id,
+    result_reference::{ResultReference, ResultReferenceBuilder},
+};
 use std::marker::PhantomData;
 
+#[derive(Debug, Clone)]
 pub struct QueryResultReferenceBuilder<Object> {
-    pub method_call_id: Id,
-    pub method_call_name: &'static str,
+    pub(crate) method_call_id: Id,
+    pub(crate) method_call_name: &'static str,
     _object: PhantomData<Object>,
+}
+
+impl<Object> QueryResultReferenceBuilder<Object> {
+    pub fn ids(&self) -> ResultReference<Vec<Id>> {
+        ResultReference::new(self.method_call_id.clone(), self.method_call_name, "/ids")
+    }
 }
 
 impl<Object> ResultReferenceBuilder for QueryResultReferenceBuilder<Object> {

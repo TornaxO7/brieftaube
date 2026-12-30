@@ -17,11 +17,13 @@ pub enum Property {
     UnreadThreads,
     MyRights,
     IsSubscribed,
-    ShareWith,
 }
 
-impl Property {
-    pub fn get_path_name(&self) -> String {
-        serde_json::to_string(self).unwrap()
-    }
-}
+// impl Property {
+//     pub fn get_path_name(&self) -> String {
+//         match serde_json::to_value(self).unwrap() {
+//             serde_json::Value::String(property) => property,
+//             _ => unreachable!(),
+//         }
+//     }
+// }

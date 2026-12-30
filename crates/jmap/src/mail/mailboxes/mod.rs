@@ -1,4 +1,4 @@
-mod requests;
+pub mod requests;
 
 use crate::core::Id;
 use serde::{Deserialize, Serialize};
@@ -8,11 +8,21 @@ use serde::{Deserialize, Serialize};
 pub struct MailboxData {
     pub id: Id,
     pub name: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "::serde_with::rust::double_option"
+    )]
     pub parent_id: Option<Option<Id>>,
-    pub role: Option<Role>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "::serde_with::rust::double_option"
+    )]
+    pub role: Option<Option<Role>>,
     pub sort_order: Option<u32>,
     pub total_emails: Option<u64>,
-    pub unread_mails: Option<u64>,
+    pub unread_emails: Option<u64>,
     pub total_threads: Option<u64>,
     pub unread_threads: Option<u64>,
     pub my_rights: Option<MailboxRights>,
@@ -43,8 +53,8 @@ impl MailboxData {
             self.total_emails = Some(total_emails);
         }
 
-        if let Some(unread_mails) = other.unread_mails {
-            self.unread_mails = Some(unread_mails);
+        if let Some(unread_mails) = other.unread_emails {
+            self.unread_emails = Some(unread_mails);
         }
 
         if let Some(total_threads) = other.total_threads {
@@ -65,7 +75,8 @@ impl MailboxData {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub enum Role {
     Archive,
     Drafts,
@@ -74,9 +85,8 @@ pub enum Role {
     Junk,
     Sent,
     Trash,
+    #[serde(untagged)]
     Other(String),
-    #[default]
-    None,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]

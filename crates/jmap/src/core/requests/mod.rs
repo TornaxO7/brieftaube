@@ -71,7 +71,7 @@ impl Request {
 impl Default for Request {
     fn default() -> Self {
         Self {
-            using: AHashSet::from([CapabilityURI::Core, CapabilityURI::Mail]),
+            using: AHashSet::from([CapabilityURI::Core]),
             method_calls: vec![],
             created_ids: None,
         }

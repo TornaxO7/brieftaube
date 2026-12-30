@@ -3,8 +3,8 @@ use crate::core::Id;
 use std::marker::PhantomData;
 
 pub struct GetResultReferenceBuilder<Object> {
-    pub method_call_id: Id,
-    pub method_call_name: &'static str,
+    pub(crate) method_call_id: Id,
+    pub(crate) method_call_name: &'static str,
     _object: PhantomData<Object>,
 }
 
