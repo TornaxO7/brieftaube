@@ -11,18 +11,21 @@ use std::marker::PhantomData;
 pub struct ResultReference<T> {
     result_of: Id,
     name: &'static str,
-    path: &'static str,
+    path: String,
 
     #[serde(skip)]
     _phantom: PhantomData<T>,
 }
 
 impl<T> ResultReference<T> {
-    pub(crate) fn new(result_of: Id, name: &'static str, path: &'static str) -> Self {
+    pub(crate) fn new<S>(result_of: Id, name: &'static str, path: S) -> Self
+    where
+        S: Into<String>,
+    {
         Self {
             result_of,
             name,
-            path,
+            path: path.into(),
             _phantom: PhantomData,
         }
     }

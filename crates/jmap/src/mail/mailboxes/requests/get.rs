@@ -1,25 +1,14 @@
-use crate::{core::result_reference::get::GetRef, mail::mailboxes::requests::Mailbox};
-use serde::{Deserialize, Serialize};
+use crate::{
+    core::result_reference::{ResultReference, get::GetResultReferenceBuilder},
+    mail::mailboxes::{MailboxData, requests::Property},
+};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash, Copy)]
-#[serde(rename_all = "camelCase")]
-pub enum Property {
-    Id,
-    Name,
-    ParentId,
-    Role,
-    SortOrder,
-    TotalEmails,
-    UnreadEmails,
-    TotalThreads,
-    UnreadThreads,
-    MyRights,
-    IsSubscribed,
-    ShareWith,
-}
-
-impl GetRef<Mailbox> {
-    pub fn property(&self) -> Self {
-        todo!()
+impl GetResultReferenceBuilder<MailboxData> {
+    pub fn property(self, property: Property) -> ResultReference<MailboxData> {
+        ResultReference::new(
+            self.method_call_id,
+            self.method_call_name,
+            format!("/list/*/{}", property.get_path_name()),
+        )
     }
 }
