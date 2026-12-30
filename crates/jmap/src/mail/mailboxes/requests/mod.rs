@@ -1,4 +1,5 @@
 mod get;
+mod query;
 
 use serde::{Deserialize, Serialize};
 

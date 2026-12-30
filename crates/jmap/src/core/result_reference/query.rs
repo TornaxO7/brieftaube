@@ -1,17 +1,17 @@
 use crate::core::{Id, result_reference::ResultReferenceBuilder};
 use std::marker::PhantomData;
 
-pub struct QueryRef<Object> {
-    call_id: Id,
-    method: &'static str,
+pub struct QueryResultReferenceBuilder<Object> {
+    pub method_call_id: Id,
+    pub method_call_name: &'static str,
     _object: PhantomData<Object>,
 }
 
-impl<Object> ResultReferenceBuilder for QueryRef<Object> {
+impl<Object> ResultReferenceBuilder for QueryResultReferenceBuilder<Object> {
     fn new(call_id: Id, method: &'static str) -> Self {
         Self {
-            call_id,
-            method,
+            method_call_id: call_id,
+            method_call_name: method,
             _object: PhantomData,
         }
     }
