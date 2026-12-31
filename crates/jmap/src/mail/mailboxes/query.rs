@@ -11,6 +11,11 @@ pub struct MailboxQueryRequest {
     pub account_id: Id,
     pub filter: Option<QueryFilter>,
     pub sort: Option<Vec<Comparator<MailboxComparatorProperty>>>,
+    pub position: i64,
+    pub anchor: Option<Id>,
+    pub anchor_offset: i64,
+    pub limit: Option<u64>,
+    pub calculate_total: bool,
 }
 
 impl MethodRequest for MailboxQueryRequest {

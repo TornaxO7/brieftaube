@@ -25,6 +25,11 @@ async fn root_mailbox_query() {
             is_ascending: true,
             collation: collation.to_string(),
         }]),
+        position: 0,
+        anchor: None,
+        anchor_offset: 0,
+        limit: None,
+        calculate_total: false,
     });
 
     request.push(MailboxGetRequest {
