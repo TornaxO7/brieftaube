@@ -4,7 +4,7 @@ mod requests;
 mod responses;
 pub mod result_reference;
 
-pub use echo::Echo;
+pub use echo::*;
 pub use requests::{
     MethodRequest, QueryFilter, QueryFilterCondition, Request, RequestError, RequestErrorType,
 };

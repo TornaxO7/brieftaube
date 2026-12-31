@@ -1,4 +1,4 @@
-use jmap::core::{self, Request};
+use jmap::core::{EchoRequest, EchoResponse, Request};
 use serde_json::json;
 
 mod auth;
@@ -12,11 +12,11 @@ async fn test() {
 
     let mut request = Request::new();
 
-    request.push(core::requests::Echo(content.clone()));
+    request.push(EchoRequest(content.clone()));
 
     let mut response = client.send(request).await.unwrap();
 
-    let echo_response: core::responses::Echo = response.pop().unwrap().unwrap();
+    let echo_response: EchoResponse = response.pop().unwrap().unwrap();
 
-    assert_eq!(echo_response, core::responses::Echo(content));
+    assert_eq!(echo_response, EchoResponse(content));
 }
