@@ -6,14 +6,17 @@ use crate::{
     mail::mailboxes::Mailbox,
 };
 use ahash::AHashSet;
+use bon::Builder;
 use serde::Deserialize;
 
 // == Method call
-#[derive(Debug)]
+#[derive(Builder, Debug)]
+#[builder(on(MethodArgument<_>, into), on(AHashSet<_>, into))]
 pub struct MailboxGetRequest {
-    pub account_id: Id,
-    pub ids: Option<MethodArgument<Vec<Id>>>,
-    pub properties: Option<AHashSet<super::Property>>,
+    account_id: Id,
+
+    ids: Option<MethodArgument<Vec<Id>>>,
+    properties: Option<AHashSet<super::MailboxProperty>>,
 }
 
 impl MethodRequest for MailboxGetRequest {

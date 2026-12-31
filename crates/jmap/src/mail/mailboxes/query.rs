@@ -5,17 +5,19 @@ use crate::{
     },
     mail::{Role, mailboxes::Mailbox},
 };
+use bon::Builder;
 
-#[derive(Debug)]
+#[derive(Builder, Debug)]
+#[builder(on(Vec<_>, into))]
 pub struct MailboxQueryRequest {
-    pub account_id: Id,
-    pub filter: Option<QueryFilter>,
-    pub sort: Option<Vec<Comparator<MailboxComparatorProperty>>>,
-    pub position: i64,
-    pub anchor: Option<Id>,
-    pub anchor_offset: i64,
-    pub limit: Option<u64>,
-    pub calculate_total: bool,
+    account_id: Id,
+    filter: Option<QueryFilter>,
+    sort: Option<Vec<Comparator<MailboxComparatorProperty>>>,
+    position: Option<i64>,
+    anchor: Option<Id>,
+    anchor_offset: Option<i64>,
+    limit: Option<u64>,
+    calculate_total: Option<bool>,
 }
 
 impl MethodRequest for MailboxQueryRequest {

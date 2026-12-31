@@ -109,7 +109,7 @@ pub struct MailboxRights {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash, Copy)]
 #[serde(rename_all = "camelCase")]
-pub enum Property {
+pub enum MailboxProperty {
     Id,
     Name,
     ParentId,
