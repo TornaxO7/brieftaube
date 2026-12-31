@@ -1,8 +1,8 @@
 mod get;
 mod query;
 
-pub use get::{MailboxGetRequest, MailboxGetResponse};
-pub use query::{MailboxQueryRequest, MailboxQueryResponse};
+pub use get::*;
+pub use query::*;
 
 use crate::core::Id;
 use serde::{Deserialize, Serialize};

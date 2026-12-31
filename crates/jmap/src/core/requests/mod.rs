@@ -1,6 +1,8 @@
 mod error;
+mod filter;
 
 pub use error::{RequestError, RequestErrorType};
+pub use filter::*;
 
 use crate::core::{CapabilityURI, Id, Invocation, result_reference::ResultReferenceBuilder};
 use ahash::{AHashMap, AHashSet};

@@ -5,7 +5,9 @@ mod responses;
 pub mod result_reference;
 
 pub use echo::Echo;
-pub use requests::{MethodRequest, Request, RequestError, RequestErrorType};
+pub use requests::{
+    MethodRequest, QueryFilter, QueryFilterCondition, Request, RequestError, RequestErrorType,
+};
 pub use responses::{MethodResponse, Response};
 
 use crate::mail::capabilities::{
