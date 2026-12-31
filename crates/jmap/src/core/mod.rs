@@ -5,9 +5,7 @@ mod responses;
 pub mod result_reference;
 
 pub use echo::*;
-pub use requests::{
-    MethodRequest, QueryFilter, QueryFilterCondition, Request, RequestError, RequestErrorType,
-};
+pub use requests::*;
 pub use responses::{MethodResponse, Response};
 
 use crate::mail::capabilities::{
@@ -101,32 +99,32 @@ pub struct Session {
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct Capabilities {
     #[serde(rename = "urn:ietf:params:jmap:core")]
-    core: JmapCoreCapabilities,
+    pub core: JmapCoreCapabilities,
 
     #[serde(rename = "urn:ietf:params:jmap:mail")]
-    mail: Option<JmapMailCapabilities>,
+    pub mail: Option<JmapMailCapabilities>,
     #[serde(rename = "urn:ietf:params:jmap:submission")]
-    submissions: Option<JmapSubmissionCapabilities>,
+    pub submissions: Option<JmapSubmissionCapabilities>,
     #[serde(rename = "urn:ietf:params:jmap:vacationresponse")]
-    vacation_response: Option<JmapVacationResponseCapabilities>,
+    pub vacation_response: Option<JmapVacationResponseCapabilities>,
 
     #[serde(rename = "urn:ietf:params:jmap:contacts")]
-    contacts: Option<JmapContactsCapabilities>,
+    pub contacts: Option<JmapContactsCapabilities>,
     #[serde(flatten)]
-    other: AHashMap<CapabilityURI, serde_json::Value>,
+    pub other: AHashMap<CapabilityURI, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct JmapCoreCapabilities {
-    max_size_upload: u64,
-    max_concurrent_upload: u64,
-    max_size_request: u64,
-    max_concurrent_requests: u64,
-    max_calls_in_request: u64,
-    max_objects_in_get: u64,
-    max_objects_in_set: u64,
-    collation_algorithms: Vec<String>,
+    pub max_size_upload: u64,
+    pub max_concurrent_upload: u64,
+    pub max_size_request: u64,
+    pub max_concurrent_requests: u64,
+    pub max_calls_in_request: u64,
+    pub max_objects_in_get: u64,
+    pub max_objects_in_set: u64,
+    pub collation_algorithms: Vec<String>,
 }
 
 // TODO: Move to contacts crate

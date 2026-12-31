@@ -86,6 +86,22 @@ impl Client {
         self.session.primary_accounts.get(&capability)
     }
 
+    pub fn collation_algorithm(&self) -> &str {
+        const ASCII_CASEMAP_COLLATION: &str = "i;ascii-casemap";
+
+        let collation_algorithms = &self.session.capabilities.core.collation_algorithms;
+
+        if collation_algorithms
+            .iter()
+            .find(|algo| algo.as_str() == ASCII_CASEMAP_COLLATION)
+            .is_some()
+        {
+            ASCII_CASEMAP_COLLATION
+        } else {
+            collation_algorithms.first().unwrap()
+        }
+    }
+
     fn auth_request(&self, request: RequestBuilder) -> RequestBuilder {
         match &self.cred {
             Credentials::BasicAuth { username, password } => {

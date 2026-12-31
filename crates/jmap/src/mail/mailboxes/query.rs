@@ -1,7 +1,7 @@
 use crate::{
     core::{
-        CapabilityURI, Id, MethodRequest, QueryFilter, QueryFilterCondition,
-        result_reference::query::QueryResultReferenceBuilder,
+        CapabilityURI, Comparator, ComparatorProperty, Id, MethodRequest, QueryFilter,
+        QueryFilterCondition, result_reference::query::QueryResultReferenceBuilder,
     },
     mail::{Role, mailboxes::Mailbox},
 };
@@ -10,6 +10,7 @@ use crate::{
 pub struct MailboxQueryRequest {
     pub account_id: Id,
     pub filter: Option<QueryFilter>,
+    pub sort: Option<Vec<Comparator<MailboxComparatorProperty>>>,
 }
 
 impl MethodRequest for MailboxQueryRequest {
@@ -27,6 +28,14 @@ impl MethodRequest for MailboxQueryRequest {
         todo!()
     }
 }
+
+#[derive(Debug)]
+pub enum MailboxComparatorProperty {
+    SortOrder,
+    Name(String),
+}
+
+impl ComparatorProperty for MailboxComparatorProperty {}
 
 // == Result reference
 impl QueryResultReferenceBuilder<Mailbox> {}
