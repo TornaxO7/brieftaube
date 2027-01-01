@@ -12,9 +12,13 @@ async fn main() {
 
     let mut request = jmap::core::Request::new();
 
-    request.push(EchoRequest(json!({
-        "hello": 45
-    })));
+    request.push(
+        EchoRequest::builder()
+            .argument(json!({
+                "hello": 45
+            }))
+            .build(),
+    );
 
     dbg!(client.send(request).await.unwrap());
 }

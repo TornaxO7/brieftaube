@@ -1,7 +1,11 @@
 use crate::{
     core::{
         CapabilityURI, Comparator, ComparatorProperty, Id, MethodRequest, QueryFilter,
-        QueryFilterCondition, result_reference::query::QueryResultReferenceBuilder,
+        QueryFilterCondition,
+        result_reference::{
+            arg::{MethodArgument, MethodArguments},
+            query::QueryResultReferenceBuilder,
+        },
     },
     mail::{Role, mailboxes::Mailbox},
 };
@@ -9,16 +13,28 @@ use bon::Builder;
 use serde_json::json;
 
 #[derive(Builder, Debug)]
-#[builder(on(Vec<_>, into))]
+#[builder(on(MethodArgument<_>, into))]
 pub struct MailboxQueryRequest {
-    account_id: Id,
-    filter: Option<QueryFilter>,
-    sort: Option<Vec<Comparator<MailboxComparatorProperty>>>,
-    position: Option<i64>,
-    anchor: Option<Id>,
-    anchor_offset: Option<i64>,
-    limit: Option<u64>,
-    calculate_total: Option<bool>,
+    account_id: MethodArgument<Id>,
+    #[builder(default = MethodArgument::Null)]
+    filter: MethodArgument<QueryFilter>,
+    #[builder(
+        default = MethodArgument::Null,
+        with = |properties: impl IntoIterator<Item = Comparator<crate::mail::MailboxComparatorProperty>>| {
+            MethodArgument::Value(properties.into_iter().collect())
+        }
+    )]
+    sort: MethodArgument<Vec<Comparator<MailboxComparatorProperty>>>,
+    #[builder(default = MethodArgument::Unset)]
+    position: MethodArgument<i64>,
+    #[builder(default = MethodArgument::Null)]
+    anchor: MethodArgument<Id>,
+    #[builder(default = MethodArgument::Unset)]
+    anchor_offset: MethodArgument<i64>,
+    #[builder(default = MethodArgument::Null)]
+    limit: MethodArgument<u64>,
+    #[builder(default = MethodArgument::Unset)]
+    calculate_total: MethodArgument<bool>,
 }
 
 impl MethodRequest for MailboxQueryRequest {
@@ -32,34 +48,17 @@ impl MethodRequest for MailboxQueryRequest {
         "Mailbox/query"
     }
 
-    fn arguments(&self) -> serde_json::Value {
-        let mut condition = serde_json::Map::new();
-
-        condition.insert("accountId".into(), json!(self.account_id));
-
-        if let Some(filter) = &self.filter {
-            condition.insert("filter".into(), json!(filter));
-        }
-        if let Some(sort) = &self.sort {
-            condition.insert("sort".into(), json!(sort));
-        }
-        if let Some(position) = self.position {
-            condition.insert("position".into(), json!(position));
-        }
-        if let Some(anchor) = &self.anchor {
-            condition.insert("anchor".into(), json!(anchor));
-        }
-        if let Some(anchor_offset) = self.anchor_offset {
-            condition.insert("anchorOffset".into(), json!(anchor_offset));
-        }
-        if let Some(limit) = self.limit {
-            condition.insert("limit".into(), json!(limit));
-        }
-        if let Some(calculate_total) = self.calculate_total {
-            condition.insert("calculateTotal".into(), json!(calculate_total));
-        }
-
-        serde_json::Value::Object(condition)
+    fn arguments(&self) -> MethodArguments {
+        MethodArguments::builder()
+            .insert("accountId", &self.account_id)
+            .insert("filter", &self.filter)
+            .insert("sort", &self.sort)
+            .insert("position", &self.position)
+            .insert("anchor", &self.anchor)
+            .insert("anchorOffset", &self.anchor_offset)
+            .insert("limit", &self.limit)
+            .insert("calculateTotal", &self.calculate_total)
+            .build()
     }
 }
 

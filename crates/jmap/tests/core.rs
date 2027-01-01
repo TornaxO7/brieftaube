@@ -12,7 +12,7 @@ async fn test() {
 
     let mut request = Request::new();
 
-    request.push(EchoRequest(content.clone()));
+    request.push(EchoRequest::builder().argument(content.clone()).build());
 
     let mut response = client.send(request).await.unwrap();
 

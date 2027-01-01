@@ -6,7 +6,10 @@ pub use error::{RequestError, RequestErrorType};
 pub use filter::*;
 pub use sort::*;
 
-use crate::core::{CapabilityURI, Id, Invocation, result_reference::ResultReferenceBuilder};
+use crate::core::{
+    CapabilityURI, Id, Invocation,
+    result_reference::{ResultReferenceBuilder, arg::MethodArguments},
+};
 use ahash::{AHashMap, AHashSet};
 use serde::{Deserialize, Serialize};
 
@@ -31,7 +34,7 @@ impl Request {
 
         self.method_calls.push(Invocation((
             M::method().into(),
-            method_call.arguments(),
+            method_call.arguments().into_json(),
             call_id.clone(),
         )));
 
@@ -57,7 +60,7 @@ pub trait MethodRequest {
 
     fn method() -> &'static str;
 
-    fn arguments(&self) -> serde_json::Value;
+    fn arguments(&self) -> MethodArguments;
 }
 
 #[cfg(test)]
