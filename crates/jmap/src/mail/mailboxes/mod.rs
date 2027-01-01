@@ -89,6 +89,7 @@ pub enum Role {
     Junk,
     Sent,
     Trash,
+    None,
     #[serde(untagged)]
     Other(String),
 }

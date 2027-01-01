@@ -6,7 +6,6 @@ use crate::{
     mail::{Role, mailboxes::Mailbox},
 };
 use bon::Builder;
-use serde::Serialize;
 use serde_json::json;
 
 #[derive(Builder, Debug)]
@@ -34,17 +33,50 @@ impl MethodRequest for MailboxQueryRequest {
     }
 
     fn arguments(&self) -> serde_json::Value {
-        todo!()
+        let mut condition = serde_json::Map::new();
+
+        condition.insert("accountId".into(), json!(self.account_id));
+
+        if let Some(filter) = &self.filter {
+            condition.insert("filter".into(), json!(filter));
+        }
+        if let Some(sort) = &self.sort {
+            condition.insert("sort".into(), json!(sort));
+        }
+        if let Some(position) = self.position {
+            condition.insert("position".into(), json!(position));
+        }
+        if let Some(anchor) = &self.anchor {
+            condition.insert("anchor".into(), json!(anchor));
+        }
+        if let Some(anchor_offset) = self.anchor_offset {
+            condition.insert("anchorOffset".into(), json!(anchor_offset));
+        }
+        if let Some(limit) = self.limit {
+            condition.insert("limit".into(), json!(limit));
+        }
+        if let Some(calculate_total) = self.calculate_total {
+            condition.insert("calculateTotal".into(), json!(calculate_total));
+        }
+
+        serde_json::Value::Object(condition)
     }
 }
 
 #[derive(Debug)]
 pub enum MailboxComparatorProperty {
     SortOrder,
-    Name(String),
+    Name,
 }
 
-impl ComparatorProperty for MailboxComparatorProperty {}
+impl ComparatorProperty for MailboxComparatorProperty {
+    fn name(&self) -> String {
+        match self {
+            MailboxComparatorProperty::SortOrder => "sortOrder".into(),
+            MailboxComparatorProperty::Name => "name".into(),
+        }
+    }
+}
 
 // == Result reference
 impl QueryResultReferenceBuilder<Mailbox> {}

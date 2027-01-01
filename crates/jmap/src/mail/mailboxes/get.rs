@@ -7,7 +7,7 @@ use crate::{
 };
 use ahash::AHashSet;
 use bon::Builder;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 // == Method call
 #[derive(Builder, Debug)]
