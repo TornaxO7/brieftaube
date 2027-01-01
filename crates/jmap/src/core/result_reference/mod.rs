@@ -1,6 +1,10 @@
-pub mod arg;
-pub mod get;
-pub mod query;
+mod arg;
+mod get;
+mod query;
+
+pub use arg::*;
+pub use get::*;
+pub use query::*;
 
 use crate::core::Id;
 use serde::Serialize;

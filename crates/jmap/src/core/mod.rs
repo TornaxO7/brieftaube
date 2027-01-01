@@ -2,11 +2,12 @@ mod echo;
 pub mod push;
 mod requests;
 mod responses;
-pub mod result_reference;
+mod result_reference;
 
 pub use echo::*;
 pub use requests::*;
 pub use responses::{MethodResponse, Response};
+pub use result_reference::*;
 
 use crate::mail::capabilities::{
     AccountMailCapabilities, AccountSubmissionCapabilities, AccountVacationResponseCapabilities,

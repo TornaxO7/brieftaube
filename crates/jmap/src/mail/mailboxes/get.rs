@@ -1,10 +1,7 @@
 use crate::{
     core::{
-        CapabilityURI, Id, Invocation, MethodRequest, MethodResponse, State,
-        result_reference::{
-            arg::{MethodArgument, MethodArguments},
-            get::GetResultReferenceBuilder,
-        },
+        CapabilityURI, GetResultReferenceBuilder, Id, Invocation, MethodArgument, MethodArguments,
+        MethodRequest, MethodResponse, State,
     },
     mail::mailboxes::Mailbox,
 };
@@ -76,7 +73,7 @@ impl MethodResponse for MailboxGetResponse {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{core::result_reference::ResultReference, mail::MailboxProperty};
+    use crate::{core::ResultReference, mail::MailboxProperty};
     use serde_json::json;
 
     #[test]

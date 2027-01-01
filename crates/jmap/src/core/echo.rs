@@ -1,6 +1,5 @@
 use crate::core::{
-    CapabilityURI, Invocation, MethodResponse, requests::MethodRequest,
-    result_reference::arg::MethodArguments,
+    CapabilityURI, Invocation, MethodArguments, MethodResponse, requests::MethodRequest,
 };
 use bon::Builder;
 use serde::Deserialize;

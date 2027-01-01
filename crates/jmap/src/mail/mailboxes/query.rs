@@ -1,11 +1,7 @@
 use crate::{
     core::{
-        CapabilityURI, Comparator, ComparatorProperty, Id, MethodRequest, QueryFilter,
-        QueryFilterCondition,
-        result_reference::{
-            arg::{MethodArgument, MethodArguments},
-            query::QueryResultReferenceBuilder,
-        },
+        CapabilityURI, Comparator, ComparatorProperty, Id, MethodArgument, MethodArguments,
+        MethodRequest, QueryFilter, QueryFilterCondition, QueryResultReferenceBuilder,
     },
     mail::{Role, mailboxes::Mailbox},
 };
