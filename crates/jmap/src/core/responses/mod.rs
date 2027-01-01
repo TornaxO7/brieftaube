@@ -24,7 +24,7 @@ pub struct Response {
 }
 
 impl Response {
-    pub fn pop<T: MethodResponse>(&mut self) -> Option<Result<T, MethodCallError>> {
+    pub fn pop<R: MethodResponse>(&mut self) -> Option<Result<R, MethodCallError>> {
         self.method_responses
             .pop()
             .map(|response_call| response_call.map(|method_response| method_response.into()))
