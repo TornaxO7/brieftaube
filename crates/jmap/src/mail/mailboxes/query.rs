@@ -31,6 +31,10 @@ pub struct MailboxQueryRequest {
     limit: MethodArgument<u64>,
     #[builder(default = MethodArgument::Unset)]
     calculate_total: MethodArgument<bool>,
+    #[builder(default = MethodArgument::Unset)]
+    sort_as_tree: MethodArgument<bool>,
+    #[builder(default = MethodArgument::Unset)]
+    filter_as_tree: MethodArgument<bool>,
 }
 
 impl MethodRequest for MailboxQueryRequest {
@@ -54,6 +58,8 @@ impl MethodRequest for MailboxQueryRequest {
             .insert("anchorOffset", &self.anchor_offset)
             .insert("limit", &self.limit)
             .insert("calculateTotal", &self.calculate_total)
+            .insert("sortAsTree", &self.sort_as_tree)
+            .insert("filterAsTree", &self.filter_as_tree)
             .build()
     }
 }
