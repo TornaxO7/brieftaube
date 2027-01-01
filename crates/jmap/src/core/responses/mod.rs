@@ -1,14 +1,44 @@
-use crate::core::{Id, Invocation, State};
+use crate::core::{Id, Invocation, State, datatype::DataType, method::Method};
 use ahash::AHashMap;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer};
+use std::marker::PhantomData;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(transparent)]
-pub struct MethodCallError((serde_json::Value, Id));
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct MethodCallErrorRaw {
+    args: serde_json::Map<String, serde_json::Value>,
+    call_id: Id,
+}
 
-impl From<(serde_json::Value, &str)> for MethodCallError {
-    fn from(err: (serde_json::Value, &str)) -> Self {
-        Self((err.0, err.1.into()))
+impl From<(serde_json::Value, &str)> for MethodCallErrorRaw {
+    fn from(raw_err: (serde_json::Value, &str)) -> Self {
+        let serde_json::Value::Object(args) = raw_err.0 else {
+            unreachable!()
+        };
+
+        Self {
+            args,
+            call_id: raw_err.1.into(),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct MethodCallError<D: DataType, M: Method> {
+    args: serde_json::Map<String, serde_json::Value>,
+    call_id: Id,
+
+    _datatype: PhantomData<D>,
+    _method: PhantomData<M>,
+}
+
+impl<D: DataType, M: Method> From<MethodCallErrorRaw> for MethodCallError<D, M> {
+    fn from(err: MethodCallErrorRaw) -> Self {
+        Self {
+            args: err.args,
+            call_id: err.call_id,
+            _datatype: PhantomData,
+            _method: PhantomData,
+        }
     }
 }
 
@@ -16,34 +46,58 @@ impl From<(serde_json::Value, &str)> for MethodCallError {
 #[serde(rename_all = "camelCase")]
 pub struct Response {
     #[serde(deserialize_with = "deserialize_method_responses")]
-    method_responses: Vec<Result<Invocation, MethodCallError>>,
+    method_responses: Vec<Result<Invocation, MethodCallErrorRaw>>,
     created_ids: Option<AHashMap<Id, Id>>,
     session_state: State,
 }
 
 impl Response {
-    pub fn pop<R: MethodResponse>(&mut self) -> Option<Result<R, MethodCallError>> {
+    pub fn pop<D, M>(&mut self) -> Option<Result<MethodResponse<D, M>, MethodCallError<D, M>>>
+    where
+        D: DataType,
+        M: Method,
+    {
         self.method_responses
             .pop()
-            .map(|response_call| response_call.map(|method_response| method_response.into()))
+            .map(|response| response.map(Into::into).map_err(Into::into))
     }
 }
 
-pub trait MethodResponse: From<Invocation> {}
+pub struct MethodResponse<D: DataType, M: Method> {
+    pub(crate) args: serde_json::Map<String, serde_json::Value>,
+
+    _datatype: PhantomData<D>,
+    _method: PhantomData<M>,
+}
+
+impl<D: DataType, M: Method> From<Invocation> for MethodResponse<D, M> {
+    fn from(value: Invocation) -> Self {
+        Self {
+            args: value.args,
+
+            _datatype: PhantomData,
+            _method: PhantomData,
+        }
+    }
+}
 
 fn deserialize_method_responses<'de, D>(
     d: D,
-) -> Result<Vec<Result<Invocation, MethodCallError>>, D::Error>
+) -> Result<Vec<Result<Invocation, MethodCallErrorRaw>>, D::Error>
 where
     D: Deserializer<'de>,
 {
-    let raw = Vec::<(String, serde_json::Value, Id)>::deserialize(d)?;
+    let raw = Vec::<(String, serde_json::Map<String, serde_json::Value>, Id)>::deserialize(d)?;
     raw.into_iter()
-        .map(|(name, args, id)| {
-            if name == "error" {
-                Ok(Err(MethodCallError((args, id))))
+        .map(|(method_name, args, call_id)| {
+            if method_name == "error" {
+                Ok(Err(MethodCallErrorRaw { args, call_id }))
             } else {
-                Ok(Ok(Invocation((name, args, id))))
+                Ok(Ok(Invocation {
+                    method_name,
+                    args,
+                    call_id,
+                }))
             }
         })
         .collect()

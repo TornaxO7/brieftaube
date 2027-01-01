@@ -1,5 +1,6 @@
 use crate::core::method::Method;
 
+#[derive(Debug)]
 pub struct Query;
 
 impl Method for Query {

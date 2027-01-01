@@ -39,11 +39,11 @@ impl Request {
 
         self.using.insert(D::CAPABILITY);
 
-        self.method_calls.push(Invocation((
+        self.method_calls.push(Invocation {
             method_name,
-            arguments.into_json(),
-            call_id.clone(),
-        )));
+            args: arguments.into_object(),
+            call_id: call_id.clone(),
+        });
 
         ResultReferenceBuilder::new(call_id)
     }
@@ -61,7 +61,7 @@ impl Default for Request {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct MethodArguments<D: DataType, M: Method> {
-    pub(crate) value: serde_json::Value,
+    pub(crate) args: serde_json::Map<String, serde_json::Value>,
 
     _datatype: PhantomData<D>,
     _method: PhantomData<M>,
@@ -74,14 +74,14 @@ where
 {
     pub fn new() -> Self {
         Self {
-            value: serde_json::Value::Object(serde_json::Map::new()),
+            args: serde_json::Map::new(),
             _datatype: PhantomData,
             _method: PhantomData,
         }
     }
 
-    pub fn into_json(self) -> serde_json::Value {
-        self.value
+    pub fn into_object(self) -> serde_json::Map<String, serde_json::Value> {
+        self.args
     }
 
     pub(crate) fn insert<T: Serialize>(
@@ -89,20 +89,19 @@ where
         name: &'static str,
         value: &MethodArgument<D, M, T>,
     ) {
-        let map = self.value.as_object_mut().unwrap();
-
         match value {
             MethodArgument::Value(val) => {
-                map.insert(name.into(), json!(val));
+                self.args.insert(name.into(), json!(val));
             }
             MethodArgument::Ref(result_reference) => {
-                map.insert(format!("#{name}"), json!(result_reference));
+                self.args
+                    .insert(format!("#{name}"), json!(result_reference));
             }
             MethodArgument::Unset => {
-                map.remove(name);
+                self.args.remove(name);
             }
             MethodArgument::Null => {
-                map.insert(name.into(), serde_json::Value::Null);
+                self.args.insert(name.into(), serde_json::Value::Null);
             }
         };
     }

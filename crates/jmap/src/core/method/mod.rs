@@ -14,6 +14,6 @@ pub use query::*;
 pub use query_changes::*;
 pub use set::*;
 
-pub trait Method {
+pub trait Method: std::fmt::Debug {
     const NAME: &'static str;
 }

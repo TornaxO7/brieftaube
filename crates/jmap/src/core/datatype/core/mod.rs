@@ -2,6 +2,7 @@ mod echo;
 
 use crate::core::{CapabilityURI, datatype::DataType};
 
+#[derive(Debug)]
 pub struct Core;
 
 impl DataType for Core {

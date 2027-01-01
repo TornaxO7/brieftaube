@@ -1,6 +1,6 @@
 use jmap::{
     client::Client,
-    core::{EchoRequest, EchoResponse},
+    core::{MethodArguments, datatype::Core, method::Echo},
 };
 use serde_json::json;
 
@@ -13,21 +13,20 @@ async fn main() {
     .await
     .unwrap();
 
-    let mut request = jmap::core::Request::new();
-
     let echo_content = json!({
         "hello": 45
-    });
+    })
+    .as_object()
+    .cloned()
+    .unwrap();
 
-    request.push(
-        EchoRequest::builder()
-            .argument(echo_content.clone())
-            .build(),
-    );
+    let mut request = jmap::core::Request::new();
+
+    request.push(MethodArguments::new().argument(echo_content.clone()));
 
     let mut response = client.send(request).await.unwrap();
 
-    let echo_response = response.pop::<EchoResponse>().unwrap().unwrap();
+    let echo_response = response.pop::<Core, Echo>().unwrap().unwrap();
 
-    debug_assert_eq!(echo_response.0, echo_content);
+    debug_assert_eq!(echo_response.argument(), &echo_content);
 }

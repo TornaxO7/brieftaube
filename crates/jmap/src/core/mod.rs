@@ -1,10 +1,13 @@
-pub mod push;
-
 pub mod datatype;
 pub mod method;
+pub mod push;
+
+mod invocation;
 mod requests;
 mod responses;
 mod result_reference;
+
+pub(crate) use invocation::*;
 
 pub use requests::*;
 pub use responses::{MethodResponse, Response};
@@ -150,22 +153,6 @@ pub enum AccountCapabilities {
     VacationResponse(AccountVacationResponseCapabilities),
     #[serde(untagged)]
     Other(serde_json::Value),
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(transparent)]
-pub struct Invocation(pub(crate) (String, serde_json::Value, Id));
-
-impl From<(String, serde_json::Value, Id)> for Invocation {
-    fn from(invocation: (String, serde_json::Value, Id)) -> Self {
-        Self(invocation)
-    }
-}
-
-impl From<(&str, serde_json::Value, &str)> for Invocation {
-    fn from(value: (&str, serde_json::Value, &str)) -> Self {
-        Self((value.0.into(), value.1, value.2.into()))
-    }
 }
 
 #[cfg(test)]

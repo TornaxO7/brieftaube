@@ -4,7 +4,7 @@ pub use core::*;
 
 use crate::core::CapabilityURI;
 
-pub trait DataType {
+pub trait DataType: std::fmt::Debug {
     const NAME: &'static str;
     const CAPABILITY: CapabilityURI;
 }
