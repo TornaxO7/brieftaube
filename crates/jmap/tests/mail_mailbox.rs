@@ -19,7 +19,10 @@ async fn root_mailbox_query() {
     let query_result_reference = request.push(
         MailboxQueryRequest::builder()
             .account_id(account_id.clone())
-            .filter(QueryFilter::and([MailboxFilter::ParentId(None).into()]))
+            .filter(QueryFilter::and([MailboxFilter::builder()
+                .parent_id(None)
+                .build()
+                .into()]))
             .sort([Comparator::builder()
                 .property(MailboxComparatorProperty::SortOrder)
                 .build()])

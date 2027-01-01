@@ -6,6 +6,8 @@ use crate::{
     mail::{Role, mailboxes::Mailbox},
 };
 use bon::Builder;
+use serde::Serialize;
+use serde_json::json;
 
 #[derive(Builder, Debug)]
 #[builder(on(Vec<_>, into))]
@@ -51,13 +53,87 @@ impl QueryResultReferenceBuilder<Mailbox> {}
 pub struct MailboxQueryResponse {}
 
 // Filter
-#[derive(Debug)]
-pub enum MailboxFilter {
-    ParentId(Option<Id>),
-    Name(String),
-    Role(Option<Role>),
-    HasAnyRole(bool),
-    IsSubscribed(bool),
+#[derive(Builder, Debug, Default)]
+#[builder(on(String, into))]
+pub struct MailboxFilter {
+    parent_id: Option<Option<Id>>,
+    name: Option<String>,
+    role: Option<Option<Role>>,
+    has_any_role: Option<bool>,
+    is_subscribed: Option<bool>,
 }
 
-impl QueryFilterCondition for MailboxFilter {}
+impl QueryFilterCondition for MailboxFilter {
+    fn to_value(&self) -> serde_json::Value {
+        let mut condition = serde_json::Map::new();
+
+        if let Some(parent_id) = &self.parent_id {
+            condition.insert("parentId".into(), json!(parent_id));
+        }
+        if let Some(name) = &self.name {
+            condition.insert("name".into(), json!(name));
+        }
+        if let Some(role) = &self.role {
+            condition.insert("role".into(), json!(role));
+        }
+        if let Some(has_any_role) = self.has_any_role {
+            condition.insert("hasAnyRole".into(), json!(has_any_role));
+        }
+        if let Some(is_subscribed) = self.is_subscribed {
+            condition.insert("isSubscribed".into(), json!(is_subscribed));
+        }
+
+        serde_json::Value::Object(condition)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn serialize_condition(filter: MailboxFilter) -> serde_json::Value {
+        serde_json::to_value(QueryFilter::from(filter)).unwrap()
+    }
+
+    #[test]
+    fn empty_mailbox_filter_serializes_as_empty_object() {
+        assert_eq!(serialize_condition(MailboxFilter::default()), json!({}));
+    }
+
+    #[test]
+    fn mailbox_filter_distinguishes_omitted_and_null_properties() {
+        let filter = MailboxFilter::builder().parent_id(None).role(None).build();
+
+        assert_eq!(
+            serialize_condition(filter),
+            json!({ "parentId": null, "role": null })
+        );
+
+        let filter = MailboxFilter::builder().name("Archive").build();
+
+        assert_eq!(serialize_condition(filter), json!({ "name": "Archive" }));
+    }
+
+    #[test]
+    fn mailbox_filter_serializes_all_properties_together() {
+        let filter = MailboxFilter::builder()
+            .parent_id(Some(Id::from("parent-id")))
+            .name("Archive")
+            .role(Some(Role::Archive))
+            .has_any_role(true)
+            .is_subscribed(false)
+            .build();
+
+        assert_eq!(
+            serialize_condition(filter),
+            json!({
+                "parentId": "parent-id",
+                "name": "Archive",
+                "role": "archive",
+                "hasAnyRole": true,
+                "isSubscribed": false
+            })
+        );
+    }
+}
