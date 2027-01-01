@@ -1,31 +1,16 @@
-use crate::core::{
-    CapabilityURI, Invocation, MethodArguments, MethodResponse, requests::MethodRequest,
-};
+use crate::core::{CapabilityURI, DataType, Invocation, MethodArguments, MethodResponse};
 use bon::Builder;
 use serde::Deserialize;
 
+pub struct Echo;
+
+impl DataType for Echo {
+    const NAME: &'static str = "Core";
+
+    const CAPABILITY: CapabilityURI = CapabilityURI::Core;
+}
+
 // == Method call
-#[derive(Builder, Debug)]
-#[builder(on(MethodArgument<_>, into))]
-pub struct EchoRequest {
-    argument: serde_json::Value,
-}
-
-impl MethodRequest for EchoRequest {
-    type ResultRefBuilder = ();
-
-    fn capability() -> CapabilityURI {
-        CapabilityURI::Core
-    }
-
-    fn method() -> &'static str {
-        "Core/echo"
-    }
-
-    fn arguments(&self) -> MethodArguments {
-        MethodArguments::from(self.argument.clone())
-    }
-}
 
 // == Response
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -35,7 +20,7 @@ impl From<Invocation> for EchoResponse {
     fn from(invocation: Invocation) -> Self {
         let data = invocation.0;
 
-        debug_assert_eq!(data.0, EchoRequest::method());
+        debug_assert_eq!(data.0, EchoRequest::method_name());
 
         Self(data.1)
     }

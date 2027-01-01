@@ -1,10 +1,11 @@
-mod echo;
 pub mod push;
+
+pub mod datatype;
+pub mod method;
 mod requests;
 mod responses;
 mod result_reference;
 
-pub use echo::*;
 pub use requests::*;
 pub use responses::{MethodResponse, Response};
 pub use result_reference::*;

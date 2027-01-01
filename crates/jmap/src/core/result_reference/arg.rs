@@ -2,50 +2,7 @@ use super::ResultReference;
 use serde::Serialize;
 use serde_json::json;
 
-/// The type wrapper for an argument for a method call.
-#[derive(Debug, Clone)]
-pub enum MethodArgument<T> {
-    Value(T),
-    Ref(ResultReference<T>),
-    Unset,
-    Null,
-}
-
-impl<T> From<T> for MethodArgument<T> {
-    fn from(value: T) -> Self {
-        Self::Value(value)
-    }
-}
-
-impl<T> From<ResultReference<T>> for MethodArgument<T> {
-    fn from(reference: ResultReference<T>) -> Self {
-        Self::Ref(reference)
-    }
-}
-
 // == MethodArguments
-#[derive(Debug, PartialEq, Eq)]
-pub struct MethodArguments {
-    value: serde_json::Value,
-}
-
-impl MethodArguments {
-    pub fn builder() -> MethodArgumentsBuilder {
-        MethodArgumentsBuilder::new()
-    }
-}
-
-impl MethodArguments {
-    pub(crate) fn into_json(self) -> serde_json::Value {
-        self.value
-    }
-}
-
-impl From<serde_json::Value> for MethodArguments {
-    fn from(value: serde_json::Value) -> Self {
-        Self { value }
-    }
-}
 
 #[derive(Debug)]
 pub struct MethodArgumentsBuilder {

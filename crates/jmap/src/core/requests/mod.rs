@@ -6,9 +6,14 @@ pub use error::{RequestError, RequestErrorType};
 pub use filter::*;
 pub use sort::*;
 
-use crate::core::{CapabilityURI, Id, Invocation, MethodArguments, ResultReferenceBuilder};
+use crate::core::{
+    CapabilityURI, Id, Invocation, ResultReference, ResultReferenceBuilder, datatype::DataType,
+    method::Method,
+};
 use ahash::{AHashMap, AHashSet};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::marker::PhantomData;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,18 +29,23 @@ impl Request {
         Self::default()
     }
 
-    pub fn push<M: MethodRequest>(&mut self, method_call: M) -> M::ResultRefBuilder {
+    pub fn push<D, M>(&mut self, arguments: MethodArguments<D, M>) -> ResultReferenceBuilder<D, M>
+    where
+        D: DataType,
+        M: Method,
+    {
         let call_id = Id(format!("b{}", self.method_calls.len()));
+        let method_name = format!("{}/{}", D::NAME, M::NAME);
 
-        self.using.insert(M::capability());
+        self.using.insert(D::CAPABILITY);
 
         self.method_calls.push(Invocation((
-            M::method().into(),
-            method_call.arguments().into_json(),
+            method_name,
+            arguments.into_json(),
             call_id.clone(),
         )));
 
-        M::ResultRefBuilder::new(call_id, M::method())
+        ResultReferenceBuilder::new(call_id)
     }
 }
 
@@ -49,15 +59,82 @@ impl Default for Request {
     }
 }
 
-pub trait MethodRequest {
-    /// The returning result reference builder if we need it.
-    type ResultRefBuilder: ResultReferenceBuilder;
+#[derive(Debug, PartialEq, Eq)]
+pub struct MethodArguments<D: DataType, M: Method> {
+    pub(crate) value: serde_json::Value,
 
-    fn capability() -> CapabilityURI;
+    _datatype: PhantomData<D>,
+    _method: PhantomData<M>,
+}
 
-    fn method() -> &'static str;
+impl<D, M> MethodArguments<D, M>
+where
+    D: DataType,
+    M: Method,
+{
+    pub fn new() -> Self {
+        Self {
+            value: serde_json::Value::Object(serde_json::Map::new()),
+            _datatype: PhantomData,
+            _method: PhantomData,
+        }
+    }
 
-    fn arguments(&self) -> MethodArguments;
+    pub fn into_json(self) -> serde_json::Value {
+        self.value
+    }
+
+    pub(crate) fn insert<T: Serialize>(
+        &mut self,
+        name: &'static str,
+        value: &MethodArgument<D, M, T>,
+    ) {
+        let map = self.value.as_object_mut().unwrap();
+
+        match value {
+            MethodArgument::Value(val) => {
+                map.insert(name.into(), json!(val));
+            }
+            MethodArgument::Ref(result_reference) => {
+                map.insert(format!("#{name}"), json!(result_reference));
+            }
+            MethodArgument::Unset => {
+                map.remove(name);
+            }
+            MethodArgument::Null => {
+                map.insert(name.into(), serde_json::Value::Null);
+            }
+        };
+    }
+}
+
+/// The type wrapper for an argument for a method call.
+#[derive(Debug, Clone)]
+pub enum MethodArgument<D: DataType, M: Method, T> {
+    Value(T),
+    Ref(ResultReference<D, M, T>),
+    Unset,
+    Null,
+}
+
+impl<D, M, T> From<T> for MethodArgument<D, M, T>
+where
+    D: DataType,
+    M: Method,
+{
+    fn from(value: T) -> Self {
+        Self::Value(value)
+    }
+}
+
+impl<D, M, T> From<ResultReference<D, M, T>> for MethodArgument<D, M, T>
+where
+    D: DataType,
+    M: Method,
+{
+    fn from(reference: ResultReference<D, M, T>) -> Self {
+        Self::Ref(reference)
+    }
 }
 
 #[cfg(test)]
