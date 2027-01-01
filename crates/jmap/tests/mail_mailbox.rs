@@ -2,7 +2,7 @@ use jmap::{
     core::{CapabilityURI, Comparator, QueryFilter, Request},
     mail::{
         MailboxComparatorProperty, MailboxFilter, MailboxGetRequest, MailboxGetResponse,
-        MailboxProperty, MailboxQueryRequest,
+        MailboxProperty, MailboxQueryRequest, MailboxQueryResponse,
     },
 };
 
@@ -39,5 +39,10 @@ async fn root_mailbox_query() {
 
     let mut response = client.send(request).await.unwrap();
 
-    let mailbox_get = response.pop::<MailboxGetResponse>().unwrap();
+    let mailbox_get = response.pop::<MailboxGetResponse>().unwrap().unwrap();
+    debug_assert_eq!(mailbox_get.account_id, account_id);
+    debug_assert!(mailbox_get.not_found.is_empty());
+
+    let mailbox_query = response.pop::<MailboxQueryResponse>().unwrap().unwrap();
+    debug_assert_eq!(mailbox_query.account_id, account_id);
 }

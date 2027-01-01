@@ -1,11 +1,13 @@
 use crate::{
     core::{
-        CapabilityURI, Comparator, ComparatorProperty, Id, MethodArgument, MethodArguments,
-        MethodRequest, QueryFilter, QueryFilterCondition, QueryResultReferenceBuilder,
+        CapabilityURI, Comparator, ComparatorProperty, Id, Invocation, MethodArgument,
+        MethodArguments, MethodRequest, MethodResponse, QueryFilter, QueryFilterCondition,
+        QueryResultReferenceBuilder, State,
     },
     mail::{Role, mailboxes::Mailbox},
 };
 use bon::Builder;
+use serde::Deserialize;
 use serde_json::json;
 
 #[derive(Builder, Debug)]
@@ -82,8 +84,33 @@ impl ComparatorProperty for MailboxComparatorProperty {
 // == Result reference
 impl QueryResultReferenceBuilder<Mailbox> {}
 
-#[derive(Debug)]
-pub struct MailboxQueryResponse {}
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MailboxQueryResponse {
+    pub account_id: Id,
+    pub query_state: State,
+    pub can_calculate_changes: bool,
+    pub position: u64,
+    pub ids: Vec<Id>,
+    #[serde(default)]
+    pub total: Option<u64>,
+    #[serde(default)]
+    pub limit: Option<u64>,
+}
+
+impl MethodResponse for MailboxQueryResponse {}
+
+impl From<Invocation> for MailboxQueryResponse {
+    fn from(invocation: Invocation) -> Self {
+        let data = invocation.0;
+
+        debug_assert_eq!(MailboxQueryRequest::method(), &data.0);
+
+        serde_json::from_value(data.1).unwrap()
+    }
+}
+
+// == Additional structs
 
 // Filter
 #[derive(Builder, Debug, Default)]

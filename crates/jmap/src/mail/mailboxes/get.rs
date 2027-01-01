@@ -51,7 +51,7 @@ impl MethodRequest for MailboxGetRequest {
 impl GetResultReferenceBuilder<Mailbox> {}
 
 // == Response
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct MailboxGetResponse {
     pub account_id: Id,
