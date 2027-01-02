@@ -9,7 +9,7 @@ pub use sort::*;
 use crate::core::{
     CapabilityURI, Id, Invocation, ResultReference, ResultReferenceBuilder, State,
     datatype::DataType,
-    method::{Changes, Get, Method, Query, Set},
+    method::{Changes, Copy, Get, Method, Query, Set},
 };
 use ahash::{AHashMap, AHashSet};
 use serde::{Deserialize, Serialize};
@@ -196,6 +196,55 @@ impl<D: DataType> MethodArguments<D, Set> {
         Ids: Iterator<Item = Id>,
     {
         self.set("destroy", ids.into().map(|ids| ids.collect::<Vec<Id>>()));
+        self
+    }
+}
+
+impl<D: DataType> MethodArguments<D, Copy> {
+    pub fn new(from_account_id: Id, account_id: Id) -> Self {
+        todo!("`create` argument is missing");
+        Self {
+            args: json!({
+                "fromAccountId": from_account_id,
+                "accountId": account_id,
+            })
+            .as_object()
+            .cloned()
+            .unwrap(),
+            _datatype: PhantomData,
+            _method: PhantomData,
+        }
+    }
+
+    pub fn if_from_in_state<Arg>(mut self, from_in_state: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<State>>,
+    {
+        self.set("ifFromInState", from_in_state.into());
+        self
+    }
+
+    pub fn if_in_state<Arg>(mut self, in_state: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<State>>,
+    {
+        self.set("ifInState", in_state.into());
+        self
+    }
+
+    pub fn on_success_destroy_original<Arg>(mut self, should: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<bool>>,
+    {
+        self.set("onSuccessDestroyOriginal", should.into());
+        self
+    }
+
+    pub fn destroy_from_if_in_state<Arg>(mut self, state: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<State>>,
+    {
+        self.set("destroyFromIfInState", state.into());
         self
     }
 }

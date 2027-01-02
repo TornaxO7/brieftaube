@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Mailbox {
-    pub id: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(
         default,
@@ -24,18 +26,27 @@ pub struct Mailbox {
         with = "::serde_with::rust::double_option"
     )]
     pub role: Option<Option<Role>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sort_order: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub total_emails: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub unread_emails: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub total_threads: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub unread_threads: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub my_rights: Option<MailboxRights>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub is_subscribed: Option<bool>,
 }
 
 impl Mailbox {
     pub fn merge(&mut self, other: Mailbox) {
-        self.id = other.id;
+        if let Some(id) = other.id {
+            self.id = Some(id);
+        }
 
         if let Some(name) = other.name {
             self.name = Some(name);
