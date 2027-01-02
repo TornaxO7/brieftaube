@@ -4,12 +4,12 @@ use serde::{Deserialize, Deserializer};
 use std::marker::PhantomData;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct MethodCallErrorRaw {
+struct MethodErrorRaw {
     args: serde_json::Map<String, serde_json::Value>,
     call_id: Id,
 }
 
-impl From<(serde_json::Value, &str)> for MethodCallErrorRaw {
+impl From<(serde_json::Value, &str)> for MethodErrorRaw {
     fn from(raw_err: (serde_json::Value, &str)) -> Self {
         let serde_json::Value::Object(args) = raw_err.0 else {
             unreachable!()
@@ -23,7 +23,7 @@ impl From<(serde_json::Value, &str)> for MethodCallErrorRaw {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct MethodCallError<D: DataType, M: Method> {
+pub struct MethodError<D: DataType, M: Method> {
     args: serde_json::Map<String, serde_json::Value>,
     call_id: Id,
 
@@ -31,8 +31,8 @@ pub struct MethodCallError<D: DataType, M: Method> {
     _method: PhantomData<M>,
 }
 
-impl<D: DataType, M: Method> From<MethodCallErrorRaw> for MethodCallError<D, M> {
-    fn from(err: MethodCallErrorRaw) -> Self {
+impl<D: DataType, M: Method> From<MethodErrorRaw> for MethodError<D, M> {
+    fn from(err: MethodErrorRaw) -> Self {
         Self {
             args: err.args,
             call_id: err.call_id,
@@ -46,13 +46,13 @@ impl<D: DataType, M: Method> From<MethodCallErrorRaw> for MethodCallError<D, M> 
 #[serde(rename_all = "camelCase")]
 pub struct Response {
     #[serde(deserialize_with = "deserialize_method_responses")]
-    method_responses: Vec<Result<Invocation, MethodCallErrorRaw>>,
+    method_responses: Vec<Result<Invocation, MethodErrorRaw>>,
     created_ids: Option<AHashMap<Id, Id>>,
     session_state: State,
 }
 
 impl Response {
-    pub fn pop<D, M>(&mut self) -> Option<Result<MethodResponse<D, M>, MethodCallError<D, M>>>
+    pub fn pop<D, M>(&mut self) -> Option<Result<MethodResponse<D, M>, MethodError<D, M>>>
     where
         D: DataType,
         M: Method,
@@ -83,7 +83,7 @@ impl<D: DataType, M: Method> From<Invocation> for MethodResponse<D, M> {
 
 fn deserialize_method_responses<'de, D>(
     d: D,
-) -> Result<Vec<Result<Invocation, MethodCallErrorRaw>>, D::Error>
+) -> Result<Vec<Result<Invocation, MethodErrorRaw>>, D::Error>
 where
     D: Deserializer<'de>,
 {
@@ -91,7 +91,7 @@ where
     raw.into_iter()
         .map(|(method_name, args, call_id)| {
             if method_name == "error" {
-                Ok(Err(MethodCallErrorRaw { args, call_id }))
+                Ok(Err(MethodErrorRaw { args, call_id }))
             } else {
                 Ok(Ok(Invocation {
                     method_name,
