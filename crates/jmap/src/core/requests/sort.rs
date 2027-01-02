@@ -2,14 +2,16 @@ use bon::Builder;
 use serde::Serialize;
 use serde_json::json;
 
+use crate::core::datatype::DataTypeProperty;
+
 #[derive(Builder, Debug)]
-pub struct Comparator<P: ComparatorProperty> {
+pub struct Comparator<P: DataTypeProperty> {
     property: P,
     is_ascending: Option<bool>,
     collation: Option<String>,
 }
 
-impl<P: ComparatorProperty> Serialize for Comparator<P> {
+impl<P: DataTypeProperty> Serialize for Comparator<P> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
@@ -28,8 +30,4 @@ impl<P: ComparatorProperty> Serialize for Comparator<P> {
 
         map.serialize(serializer)
     }
-}
-
-pub trait ComparatorProperty {
-    fn name(&self) -> String;
 }

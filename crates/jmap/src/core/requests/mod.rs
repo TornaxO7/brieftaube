@@ -249,6 +249,77 @@ impl<D: DataType> MethodArguments<D, Copy> {
     }
 }
 
+impl<D: DataType> MethodArguments<D, Query> {
+    pub fn new(account_id: Id) -> Self {
+        Self {
+            args: json!({
+                "accountId": account_id,
+            })
+            .as_object()
+            .cloned()
+            .unwrap(),
+            _datatype: PhantomData,
+            _method: PhantomData,
+        }
+    }
+
+    pub fn filter<Arg>(mut self, filter: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<QueryFilter>>,
+    {
+        self.set("filter", filter.into());
+        self
+    }
+
+    pub fn sort<Arg>(mut self, sort: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<Comparator<D::Property>>>,
+    {
+        self.set("sort", sort.into());
+        self
+    }
+
+    pub fn position<Arg>(mut self, position: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<i64>>,
+    {
+        self.set("position", position.into());
+        self
+    }
+
+    pub fn anchor<Arg>(mut self, anchor: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<Id>>,
+    {
+        self.set("anchor", anchor.into());
+        self
+    }
+
+    pub fn anchor_offset<Arg>(mut self, anchor_offset: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<i64>>,
+    {
+        self.set("anchorOffset", anchor_offset.into());
+        self
+    }
+
+    pub fn limit<Arg>(mut self, limit: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<u64>>,
+    {
+        self.set("limit", limit.into());
+        self
+    }
+
+    pub fn calculate_total<Arg>(mut self, calculate_total: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<bool>>,
+    {
+        self.set("calculateTotal", calculate_total.into());
+        self
+    }
+}
+
 // == MethodArgument
 
 /// The type wrapper for an argument for a method call.
