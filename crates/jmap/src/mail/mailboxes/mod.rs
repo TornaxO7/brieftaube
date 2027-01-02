@@ -3,8 +3,12 @@ mod query;
 
 pub use get::*;
 pub use query::*;
+use serde_json::json;
 
-use crate::core::{CapabilityURI, Id, datatype::DataType};
+use crate::core::{
+    CapabilityURI, Id,
+    datatype::{DataType, DataTypeProperty},
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -138,4 +142,13 @@ pub enum MailboxProperty {
     UnreadThreads,
     MyRights,
     IsSubscribed,
+}
+
+impl DataTypeProperty for MailboxProperty {
+    fn name(&self) -> String {
+        match json!(self) {
+            serde_json::Value::String(s) => s,
+            _ => unreachable!(),
+        }
+    }
 }

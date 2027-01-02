@@ -13,5 +13,5 @@ pub trait DataType: std::fmt::Debug {
 }
 
 pub trait DataTypeProperty: Serialize {
-    fn name(&self) -> &'static str;
+    fn name(&self) -> String;
 }

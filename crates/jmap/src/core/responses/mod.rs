@@ -22,6 +22,8 @@ impl From<(serde_json::Value, &str)> for MethodErrorRaw {
     }
 }
 
+// == MethodError
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct MethodError<D: DataType, M: Method> {
     args: serde_json::Map<String, serde_json::Value>,
@@ -41,6 +43,8 @@ impl<D: DataType, M: Method> From<MethodErrorRaw> for MethodError<D, M> {
         }
     }
 }
+
+// == Response
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
