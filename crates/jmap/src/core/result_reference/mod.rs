@@ -8,20 +8,16 @@ use std::marker::PhantomData;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub struct ResultReference<D: DataType, M: Method, T> {
+pub struct ResultReference<T> {
     result_of: Id,
     name: String,
     path: String,
 
     #[serde(skip)]
-    _datatype: PhantomData<D>,
-    #[serde(skip)]
-    _method: PhantomData<M>,
-    #[serde(skip)]
     _reference_type: PhantomData<T>,
 }
 
-impl<D: DataType, M: Method, T> ResultReference<D, M, T> {
+impl<T> ResultReference<T> {
     pub(crate) fn new<Name, Path>(result_of: Id, name: Name, path: Path) -> Self
     where
         Name: Into<String>,
@@ -32,8 +28,15 @@ impl<D: DataType, M: Method, T> ResultReference<D, M, T> {
             name: name.into(),
             path: path.into(),
 
-            _datatype: PhantomData,
-            _method: PhantomData,
+            _reference_type: PhantomData,
+        }
+    }
+
+    pub(crate) fn cast<U>(self) -> ResultReference<U> {
+        ResultReference {
+            result_of: self.result_of,
+            name: self.name,
+            path: self.path,
             _reference_type: PhantomData,
         }
     }
@@ -62,7 +65,7 @@ impl<D: DataType, M: Method> ResultReferenceBuilder<D, M> {
 }
 
 impl<D: DataType> ResultReferenceBuilder<D, Query> {
-    pub fn ids(&self) -> ResultReference<D, Query, Vec<Id>> {
+    pub fn ids(&self) -> ResultReference<Vec<Id>> {
         ResultReference::new(self.call_id.clone(), Self::method_call_name(), "/ids")
     }
 }

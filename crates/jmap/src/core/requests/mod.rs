@@ -7,8 +7,9 @@ pub use filter::*;
 pub use sort::*;
 
 use crate::core::{
-    CapabilityURI, Id, Invocation, ResultReference, ResultReferenceBuilder, datatype::DataType,
-    method::Method,
+    CapabilityURI, Id, Invocation, ResultReference, ResultReferenceBuilder,
+    datatype::DataType,
+    method::{Get, Method},
 };
 use ahash::{AHashMap, AHashSet};
 use serde::{Deserialize, Serialize};
@@ -59,6 +60,8 @@ impl Default for Request {
     }
 }
 
+// == MethodArguments
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct MethodArguments<D: DataType, M: Method> {
     pub(crate) args: serde_json::Map<String, serde_json::Value>,
@@ -72,23 +75,12 @@ where
     D: DataType,
     M: Method,
 {
-    pub fn new() -> Self {
-        Self {
-            args: serde_json::Map::new(),
-            _datatype: PhantomData,
-            _method: PhantomData,
-        }
-    }
-
-    pub fn into_object(self) -> serde_json::Map<String, serde_json::Value> {
+    pub(crate) fn into_object(self) -> serde_json::Map<String, serde_json::Value> {
         self.args
     }
 
-    pub(crate) fn insert<T: Serialize>(
-        &mut self,
-        name: &'static str,
-        value: &MethodArgument<D, M, T>,
-    ) {
+    /// Set the given argument name to the given value.
+    pub(crate) fn set<T: Serialize>(&mut self, name: &'static str, value: MethodArgument<T>) {
         match value {
             MethodArgument::Value(val) => {
                 self.args.insert(name.into(), json!(val));
@@ -107,31 +99,78 @@ where
     }
 }
 
+impl<D: DataType> MethodArguments<D, Get> {
+    pub fn new(account_id: Id) -> Self {
+        Self {
+            args: json!({
+                "accountId": account_id,
+                "ids": serde_json::Value::Null,
+                "properties": serde_json::Value::Null,
+            })
+            .as_object()
+            .unwrap()
+            .to_owned(),
+
+            _datatype: PhantomData,
+            _method: PhantomData,
+        }
+    }
+
+    pub fn ids<Arg, Ids>(mut self, ids: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<Ids>>,
+        Ids: Iterator<Item = Id>,
+    {
+        let arg = ids.into();
+        let ids = arg.map(|ids| ids.collect::<Vec<Id>>());
+
+        self.set("ids", ids);
+        self
+    }
+
+    pub fn properties<Arg, Properties>(mut self, properties: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<Properties>>,
+        Properties: Iterator<Item = D::Property>,
+    {
+        let arg = properties.into();
+        let properties = arg.map(|properties| properties.collect::<Vec<D::Property>>());
+
+        self.set("properties", properties);
+        self
+    }
+}
+
+// == MethodArgument
+
 /// The type wrapper for an argument for a method call.
 #[derive(Debug, Clone)]
-pub enum MethodArgument<D: DataType, M: Method, T> {
+pub enum MethodArgument<T> {
     Value(T),
-    Ref(ResultReference<D, M, T>),
+    Ref(ResultReference<T>),
     Unset,
     Null,
 }
 
-impl<D, M, T> From<T> for MethodArgument<D, M, T>
-where
-    D: DataType,
-    M: Method,
-{
+impl<T> MethodArgument<T> {
+    pub(crate) fn map<U>(self, f: impl Fn(T) -> U) -> MethodArgument<U> {
+        match self {
+            MethodArgument::Value(value) => MethodArgument::Value(f(value)),
+            MethodArgument::Ref(result_reference) => MethodArgument::Ref(result_reference.cast()),
+            MethodArgument::Unset => MethodArgument::Unset,
+            MethodArgument::Null => MethodArgument::Null,
+        }
+    }
+}
+
+impl<T> From<T> for MethodArgument<T> {
     fn from(value: T) -> Self {
         Self::Value(value)
     }
 }
 
-impl<D, M, T> From<ResultReference<D, M, T>> for MethodArgument<D, M, T>
-where
-    D: DataType,
-    M: Method,
-{
-    fn from(reference: ResultReference<D, M, T>) -> Self {
+impl<T> From<ResultReference<T>> for MethodArgument<T> {
+    fn from(reference: ResultReference<T>) -> Self {
         Self::Ref(reference)
     }
 }

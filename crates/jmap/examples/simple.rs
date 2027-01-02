@@ -22,7 +22,7 @@ async fn main() {
 
     let mut request = jmap::core::Request::new();
 
-    request.push(MethodArguments::new().argument(echo_content.clone()));
+    request.push::<Core, Echo>(MethodArguments::new().argument(echo_content.clone()));
 
     let mut response = client.send(request).await.unwrap();
 

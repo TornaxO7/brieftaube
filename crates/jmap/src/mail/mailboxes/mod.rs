@@ -4,7 +4,7 @@ mod query;
 pub use get::*;
 pub use query::*;
 
-use crate::core::Id;
+use crate::core::{CapabilityURI, Id, datatype::DataType};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -79,6 +79,12 @@ impl Mailbox {
     }
 }
 
+impl DataType for Mailbox {
+    type Property = MailboxProperty;
+    const NAME: &'static str = "Mailbox";
+    const CAPABILITY: CapabilityURI = CapabilityURI::Mail;
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum Role {
@@ -89,7 +95,6 @@ pub enum Role {
     Junk,
     Sent,
     Trash,
-    None,
     #[serde(untagged)]
     Other(String),
 }

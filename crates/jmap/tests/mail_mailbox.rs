@@ -1,9 +1,9 @@
+// TODO: HERE
+// Then: work on `mail` spec => Adjust to new way how to push method calls to requests
+
 use jmap::{
     core::{CapabilityURI, Comparator, QueryFilter, Request},
-    mail::{
-        MailboxComparatorProperty, MailboxFilter, MailboxGetRequest, MailboxGetResponse,
-        MailboxProperty, MailboxQueryRequest, MailboxQueryResponse,
-    },
+    mail::MailboxProperty,
 };
 
 mod auth;
