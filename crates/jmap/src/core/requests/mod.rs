@@ -9,7 +9,7 @@ pub use sort::*;
 use crate::core::{
     CapabilityURI, Id, Invocation, ResultReference, ResultReferenceBuilder, State,
     datatype::DataType,
-    method::{Changes, Copy, Get, Method, Query, Set},
+    method::{Changes, Copy, Get, Method, Query, QueryChanges, Set},
 };
 use ahash::{AHashMap, AHashSet};
 use serde::{Deserialize, Serialize};
@@ -316,6 +316,62 @@ impl<D: DataType> MethodArguments<D, Query> {
         Arg: Into<MethodArgument<bool>>,
     {
         self.set("calculateTotal", calculate_total.into());
+        self
+    }
+}
+
+impl<D: DataType> MethodArguments<D, QueryChanges> {
+    pub fn new(account_id: Id, since_query_state: State) -> Self {
+        Self {
+            args: json!({
+                "accountId": account_id,
+                "sinceQueryState": since_query_state
+            })
+            .as_object()
+            .cloned()
+            .unwrap(),
+            _datatype: PhantomData,
+            _method: PhantomData,
+        }
+    }
+
+    pub fn filter<Arg>(mut self, filter: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<QueryFilter>>,
+    {
+        self.set("filter", filter.into());
+        self
+    }
+
+    pub fn sort<Arg>(mut self, sort: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<Comparator<D::Property>>>,
+    {
+        self.set("sort", sort.into());
+        self
+    }
+
+    pub fn max_changes<Arg>(mut self, max_changes: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<u64>>,
+    {
+        self.set("maxChanges", max_changes.into());
+        self
+    }
+
+    pub fn up_to_id<Arg>(mut self, up_to_id: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<Id>>,
+    {
+        self.set("upToId", up_to_id.into());
+        self
+    }
+
+    pub fn calculate_total<Arg>(mut self, calulate_total: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<QueryFilter>>,
+    {
+        self.set("calculateTotal", calulate_total.into());
         self
     }
 }
