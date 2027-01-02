@@ -9,7 +9,7 @@ pub use sort::*;
 use crate::core::{
     CapabilityURI, Id, Invocation, ResultReference, ResultReferenceBuilder, State,
     datatype::DataType,
-    method::{Changes, Get, Method, Query},
+    method::{Changes, Get, Method, Query, Set},
 };
 use ahash::{AHashMap, AHashSet};
 use serde::{Deserialize, Serialize};
@@ -104,8 +104,6 @@ impl<D: DataType> MethodArguments<D, Get> {
         Self {
             args: json!({
                 "accountId": account_id,
-                "ids": serde_json::Value::Null,
-                "properties": serde_json::Value::Null,
             })
             .as_object()
             .unwrap()
@@ -121,10 +119,7 @@ impl<D: DataType> MethodArguments<D, Get> {
         Arg: Into<MethodArgument<Ids>>,
         Ids: Iterator<Item = Id>,
     {
-        let arg = ids.into();
-        let ids = arg.map(|ids| ids.collect::<Vec<Id>>());
-
-        self.set("ids", ids);
+        self.set("ids", ids.into().map(|ids| ids.collect::<Vec<Id>>()));
         self
     }
 
@@ -147,7 +142,6 @@ impl<D: DataType> MethodArguments<D, Changes> {
             args: json!({
                 "accountId": account_id,
                 "sinceState": since_state,
-                "maxChanges": serde_json::Value::Null,
             })
             .as_object()
             .cloned()
@@ -157,8 +151,51 @@ impl<D: DataType> MethodArguments<D, Changes> {
         }
     }
 
-    pub fn max_changes(mut self, max_changes: u64) -> Self {
-        self.set("maxChanges", MethodArgument::Value(max_changes));
+    pub fn max_changes<Arg>(mut self, max_changes: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<u64>>,
+    {
+        self.set("maxChanges", max_changes.into());
+        self
+    }
+}
+
+impl<D: DataType> MethodArguments<D, Set> {
+    pub fn new(account_id: Id) -> Self {
+        Self {
+            args: json!({
+                "accountId": account_id,
+            })
+            .as_object()
+            .cloned()
+            .unwrap(),
+            _datatype: PhantomData,
+            _method: PhantomData,
+        }
+    }
+
+    pub fn if_in_state<Arg>(mut self, in_state: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<State>>,
+    {
+        self.set("ifInState", in_state.into());
+        self
+    }
+
+    pub fn create(self) -> Self {
+        todo!();
+    }
+
+    pub fn update(self) -> Self {
+        todo!();
+    }
+
+    pub fn destroy<Arg, Ids>(mut self, ids: Arg) -> Self
+    where
+        Arg: Into<MethodArgument<Ids>>,
+        Ids: Iterator<Item = Id>,
+    {
+        self.set("destroy", ids.into().map(|ids| ids.collect::<Vec<Id>>()));
         self
     }
 }
