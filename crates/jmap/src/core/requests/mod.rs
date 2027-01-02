@@ -7,9 +7,9 @@ pub use filter::*;
 pub use sort::*;
 
 use crate::core::{
-    CapabilityURI, Id, Invocation, ResultReference, ResultReferenceBuilder,
+    CapabilityURI, Id, Invocation, ResultReference, ResultReferenceBuilder, State,
     datatype::DataType,
-    method::{Get, Method},
+    method::{Changes, Get, Method, Query},
 };
 use ahash::{AHashMap, AHashSet};
 use serde::{Deserialize, Serialize};
@@ -137,6 +137,28 @@ impl<D: DataType> MethodArguments<D, Get> {
         let properties = arg.map(|properties| properties.collect::<Vec<D::Property>>());
 
         self.set("properties", properties);
+        self
+    }
+}
+
+impl<D: DataType> MethodArguments<D, Changes> {
+    pub fn new(account_id: Id, since_state: State) -> Self {
+        Self {
+            args: json!({
+                "accountId": account_id,
+                "sinceState": since_state,
+                "maxChanges": serde_json::Value::Null,
+            })
+            .as_object()
+            .cloned()
+            .unwrap(),
+            _datatype: PhantomData,
+            _method: PhantomData,
+        }
+    }
+
+    pub fn max_changes(mut self, max_changes: u64) -> Self {
+        self.set("maxChanges", MethodArgument::Value(max_changes));
         self
     }
 }
